@@ -23,7 +23,9 @@ import android.net.Uri;
 import android.opengl.GLSurfaceView;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.preference.PreferenceManager;
 import android.provider.Settings;
 import android.text.InputFilter;
@@ -39,6 +41,7 @@ import android.widget.AdapterView;
 import android.widget.EditText;
 import android.widget.GridView;
 import android.widget.HorizontalScrollView;
+import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
@@ -70,6 +73,7 @@ import com.limelight.ui.GamepadStatusStrip;
 import com.limelight.ui.PanelMenu;
 import com.limelight.utils.AppUpdater;
 import com.limelight.utils.CacheHelper;
+import com.limelight.utils.CoverColorExtractor;
 import com.limelight.utils.DeviceUtils;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.HelpLauncher;
@@ -110,6 +114,7 @@ public class MainActivity extends Activity {
     public static final String HIDDEN_APPS_PREF_FILENAME = "HiddenApps";
 
     private static final String LAST_PC_PREF = "main_last_pc";
+    private static final String VIEW_MODE_PREF = "main_view_mode";
     private static final String BT_PERMISSION_ASKED_PREF = "bt_connect_permission_asked";
     private static final int BT_PERMISSION_REQUEST_CODE = 0x4254;
 
@@ -136,11 +141,28 @@ public class MainActivity extends Activity {
     private TextView runningHeroPosterFallback;
     private TextView runningHeroTitle;
     private TextView runningHeroSpec;
+    private View carouselContainer;
+    private HorizontalScrollView carouselScroll;
+    private LinearLayout carouselRow;
+    private View carouselAccentBar;
+    private TextView carouselGameTitle;
+    private TextView carouselActionPrimary;
+    private TextView carouselSpecBadge;
+    private TextView carouselIndexBadge;
+    private View gridContainer;
     private View focusedBar;
+    private View gridAccentBar;
     private TextView focusedGameTitle;
-    private TextView focusedGameHints;
+    private TextView gridActionPrimary;
     private TextView focusedSpecBadge;
     private TextView libraryCount;
+    private ImageButton viewModeButton;
+    private boolean carouselMode = true;
+    private int selectedCarouselIndex;
+    private final ArrayList<Integer> carouselAppIds = new ArrayList<>();
+    private final java.util.HashMap<Integer, Integer> accentCache = new java.util.HashMap<>();
+    private int currentAccentColor = CoverColorExtractor.DEFAULT_ACCENT;
+    private final Handler accentHandler = new Handler(Looper.getMainLooper());
     private AppUpdater.ReleaseInfo availableUpdate;
     private int focusedAppId;
     private int runningHeroAppId;
@@ -307,11 +329,27 @@ public class MainActivity extends Activity {
         runningHeroPosterFallback = findViewById(R.id.runningHeroPosterFallback);
         runningHeroTitle = findViewById(R.id.runningHeroTitle);
         runningHeroSpec = findViewById(R.id.runningHeroSpec);
+        carouselContainer = findViewById(R.id.carouselContainer);
+        carouselScroll = findViewById(R.id.carouselScroll);
+        carouselRow = findViewById(R.id.carouselRow);
+        carouselAccentBar = findViewById(R.id.carouselAccentBar);
+        carouselGameTitle = findViewById(R.id.carouselGameTitle);
+        carouselActionPrimary = findViewById(R.id.carouselActionPrimary);
+        carouselSpecBadge = findViewById(R.id.carouselSpecBadge);
+        carouselIndexBadge = findViewById(R.id.carouselIndexBadge);
+        gridContainer = findViewById(R.id.gridContainer);
         focusedBar = findViewById(R.id.focusedBar);
+        gridAccentBar = findViewById(R.id.gridAccentBar);
         focusedGameTitle = findViewById(R.id.focusedGameTitle);
-        focusedGameHints = findViewById(R.id.focusedGameHints);
+        gridActionPrimary = findViewById(R.id.gridActionPrimary);
         focusedSpecBadge = findViewById(R.id.focusedSpecBadge);
         libraryCount = findViewById(R.id.libraryCount);
+        viewModeButton = findViewById(R.id.viewModeButton);
+
+        carouselMode = !"grid".equals(
+                PreferenceManager.getDefaultSharedPreferences(this).getString(VIEW_MODE_PREF, "carousel"));
+        updateViewModeButton();
+        viewModeButton.setOnClickListener(v -> toggleViewMode());
 
         TextView appTitle = findViewById(R.id.appTitle);
         if (appTitle != null) {
@@ -320,9 +358,7 @@ public class MainActivity extends Activity {
             brand.setSpan(new ForegroundColorSpan(0xFF38BDF8), 4, 9, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             appTitle.setText(brand);
         }
-        if (ambientBackdrop != null) {
-            ambientBackdrop.setRenderEffect(RenderEffect.createBlurEffect(10f, 10f, Shader.TileMode.CLAMP));
-        }
+        applyBackdropBlur();
 
         findViewById(R.id.settingsButton).setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
         findViewById(R.id.addPcButton).setOnClickListener(v -> startActivity(new Intent(this, AddComputerManually.class)));
@@ -470,6 +506,10 @@ public class MainActivity extends Activity {
                 showAppMenu(appAdapter.getItem(position), appGrid.getSelectedView());
                 return true;
             }
+        }
+        if (focus != null && focus.getParent() == carouselRow && focus.getTag() instanceof AppTileAdapter.Entry) {
+            showAppMenu((AppTileAdapter.Entry) focus.getTag(), focus);
+            return true;
         }
         if (focus != null && focus.getParent() == pcChips && focus.getTag() instanceof String) {
             ComputerDetails computer = findComputer((String) focus.getTag());
@@ -851,6 +891,7 @@ public class MainActivity extends Activity {
     }
 
     private void stopAmbientAnimations() {
+        accentHandler.removeCallbacksAndMessages(null);
         if (ambientAurora != null) {
             ambientAurora.stopAmbient();
         }
@@ -860,8 +901,76 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void applyBackdropBlur() {
+        if (ambientBackdrop != null) {
+            float radius = carouselMode ? 7f : 10f;
+            ambientBackdrop.setRenderEffect(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP));
+        }
+    }
+
+    private void updateViewModeButton() {
+        if (viewModeButton == null) {
+            return;
+        }
+        viewModeButton.setImageResource(carouselMode ? R.drawable.ic_view_grid : R.drawable.ic_view_carousel);
+        viewModeButton.setContentDescription(getString(
+                carouselMode ? R.string.main_switch_to_grid : R.string.main_switch_to_carousel));
+    }
+
+    private void toggleViewMode() {
+        carouselMode = !carouselMode;
+        PreferenceManager.getDefaultSharedPreferences(this).edit()
+                .putString(VIEW_MODE_PREF, carouselMode ? "carousel" : "grid").apply();
+        updateViewModeButton();
+        applyBackdropBlur();
+        if (!appsLoaded || appAdapter == null || appAdapter.getCount() == 0) {
+            return;
+        }
+        if (carouselMode) {
+            selectedCarouselIndex = Math.max(0, Math.min(appAdapter.getCount() - 1, appGrid.getSelectedItemPosition()));
+            gridContainer.setVisibility(View.GONE);
+            carouselContainer.setVisibility(View.VISIBLE);
+            syncCarouselViews();
+            updateShowcase();
+            focusCarouselAt(selectedCarouselIndex);
+        }
+        else {
+            int pos = Math.max(0, Math.min(appAdapter.getCount() - 1, selectedCarouselIndex));
+            carouselContainer.setVisibility(View.GONE);
+            gridContainer.setVisibility(View.VISIBLE);
+            appGrid.setSelection(pos);
+            appGrid.requestFocus();
+            updateShowcase();
+        }
+    }
+
+    private void focusCarouselAt(int index) {
+        if (carouselRow == null || carouselRow.getChildCount() == 0) {
+            return;
+        }
+        int clamped = Math.max(0, Math.min(carouselRow.getChildCount() - 1, index));
+        View child = carouselRow.getChildAt(clamped);
+        child.requestFocus();
+        scrollCarouselToCenter(child);
+    }
+
+    private void scrollCarouselToCenter(View child) {
+        if (carouselScroll == null || child == null) {
+            return;
+        }
+        carouselScroll.post(() -> {
+            int targetX = child.getLeft() - (carouselScroll.getWidth() - child.getWidth()) / 2;
+            carouselScroll.smoothScrollTo(Math.max(0, targetX), 0);
+        });
+    }
+
     private void showState(boolean spinner, int iconRes, String title, String message) {
-        appGrid.setVisibility(View.GONE);
+        if (carouselContainer != null) {
+            carouselContainer.setVisibility(View.GONE);
+        }
+        if (gridContainer != null) {
+            gridContainer.setVisibility(View.GONE);
+        }
         clearShowcase();
         if (stateCard.getVisibility() != View.VISIBLE) {
             stateCard.setAlpha(0f);
@@ -1054,6 +1163,7 @@ public class MainActivity extends Activity {
 
         if (updated || !appsLoaded) {
             appAdapter.notifyDataSetChanged();
+            syncCarouselViews();
         }
         if (libraryCount != null) {
             libraryCount.setText(getString(R.string.main_library_count, appAdapter.getCount()));
@@ -1061,30 +1171,143 @@ public class MainActivity extends Activity {
         if (!appsLoaded) {
             appsLoaded = true;
             stateCard.setVisibility(View.GONE);
-            appGrid.setAlpha(0f);
-            appGrid.setTranslationY(12 * getResources().getDisplayMetrics().density);
-            appGrid.setVisibility(View.VISIBLE);
-            appGrid.animate().alpha(1f).translationY(0f).setDuration(220).start();
             int runningPos = findRunningAppPosition();
-            if (runningPos >= 0) {
-                appGrid.setSelection(runningPos);
+            int initialPos = runningPos >= 0 ? runningPos : 0;
+            selectedCarouselIndex = initialPos;
+            appGrid.setSelection(initialPos);
+
+            if (carouselMode && carouselContainer != null) {
+                gridContainer.setVisibility(View.GONE);
+                carouselContainer.setAlpha(0f);
+                carouselContainer.setVisibility(View.VISIBLE);
+                carouselContainer.animate().alpha(1f).setDuration(220).start();
+                syncCarouselViews();
+                View focus = getCurrentFocus();
+                if (focus == null || focus.getParent() != pcChips) {
+                    carouselRow.post(() -> focusCarouselAt(initialPos));
+                }
             }
-            View focus = getCurrentFocus();
-            if (focus == null || focus.getParent() != pcChips) {
-                appGrid.requestFocus();
+            else if (gridContainer != null) {
+                carouselContainer.setVisibility(View.GONE);
+                gridContainer.setAlpha(0f);
+                gridContainer.setVisibility(View.VISIBLE);
+                gridContainer.animate().alpha(1f).setDuration(220).start();
+                View focus = getCurrentFocus();
+                if (focus == null || focus.getParent() != pcChips) {
+                    appGrid.requestFocus();
+                }
             }
         }
         updateShowcase();
     }
 
+    private void syncCarouselViews() {
+        if (carouselRow == null || appAdapter == null) {
+            return;
+        }
+        int count = appAdapter.getCount();
+        boolean same = count == carouselAppIds.size();
+        if (same) {
+            for (int i = 0; i < count; i++) {
+                if (appAdapter.getItem(i).app.getAppId() != carouselAppIds.get(i)) {
+                    same = false;
+                    break;
+                }
+            }
+        }
+        if (same) {
+            for (int i = 0; i < count; i++) {
+                View child = carouselRow.getChildAt(i);
+                AppTileAdapter.Entry entry = appAdapter.getItem(i);
+                child.setTag(entry);
+                child.setTag(R.id.tileCard, entry.hidden);
+                child.findViewById(R.id.runningBadge).setVisibility(entry.running ? View.VISIBLE : View.GONE);
+            }
+            return;
+        }
+
+        int oldFocusIdx = selectedCarouselIndex;
+        boolean hadCarouselFocus = false;
+        View currentFocus = getCurrentFocus();
+        if (currentFocus != null && currentFocus.getParent() == carouselRow) {
+            hadCarouselFocus = true;
+        }
+
+        carouselRow.removeAllViews();
+        carouselAppIds.clear();
+        LayoutInflater inflater = LayoutInflater.from(this);
+        float density = getResources().getDisplayMetrics().density;
+        int tileW = Math.round(150 * density);
+        int tileH = Math.round(210 * density);
+        int gap = Math.round(12 * density);
+
+        for (int i = 0; i < count; i++) {
+            final int index = i;
+            final AppTileAdapter.Entry entry = appAdapter.getItem(i);
+            carouselAppIds.add(entry.app.getAppId());
+
+            View tile = inflater.inflate(R.layout.main_app_tile, carouselRow, false);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(tileW, tileH);
+            lp.setMarginEnd(gap);
+            tile.setLayoutParams(lp);
+            tile.setFocusable(true);
+            tile.setClickable(true);
+            tile.setTag(entry);
+
+            boolean isSelected = (i == Math.min(oldFocusIdx, Math.max(0, count - 1)));
+            appAdapter.bindTileView(tile, entry, isSelected, currentAccentColor, true);
+
+            tile.setOnClickListener(v -> onAppClick(entry));
+            tile.setOnLongClickListener(v -> {
+                showAppMenu(entry, v);
+                return true;
+            });
+            tile.setOnFocusChangeListener((v, hasFocus) -> {
+                if (hasFocus) {
+                    selectedCarouselIndex = index;
+                    updateCarouselHighlights(index);
+                    scrollCarouselToCenter(v);
+                    updateShowcase();
+                }
+                else {
+                    AppTileAdapter.setSelected(v, false, true, currentAccentColor, true);
+                }
+            });
+            carouselRow.addView(tile);
+        }
+
+        if (hadCarouselFocus && count > 0) {
+            focusCarouselAt(Math.min(oldFocusIdx, count - 1));
+        }
+    }
+
+    private void updateCarouselHighlights(int activeIdx) {
+        if (carouselRow == null) {
+            return;
+        }
+        for (int i = 0; i < carouselRow.getChildCount(); i++) {
+            View child = carouselRow.getChildAt(i);
+            boolean on = (i == activeIdx);
+            AppTileAdapter.setSelected(child, on, true, currentAccentColor, true);
+        }
+    }
+
     private void clearShowcase() {
+        accentHandler.removeCallbacksAndMessages(null);
         focusedAppId = 0;
         runningHeroAppId = 0;
+        carouselAppIds.clear();
+        if (carouselRow != null) {
+            carouselRow.removeAllViews();
+        }
         if (runningHeroPanel != null) {
             runningHeroPanel.setVisibility(View.GONE);
         }
-        if (focusedBar != null) {
-            focusedBar.setVisibility(View.GONE);
+        if (carouselContainer != null) {
+            carouselContainer.setVisibility(View.GONE);
+        }
+        if (gridContainer != null) {
+            gridContainer.setVisibility(View.GONE);
         }
         if (ambientBackdrop != null) {
             ambientBackdrop.animate().cancel();
@@ -1117,6 +1340,56 @@ public class MainActivity extends Activity {
             spec += " \u00B7 HDR";
         }
         return spec;
+    }
+
+    private void applyAccentColor(int color) {
+        currentAccentColor = color;
+        if (ambientAurora != null) {
+            ambientAurora.setAccentColor(color);
+        }
+        if (carouselAccentBar != null && carouselAccentBar.getBackground() != null) {
+            carouselAccentBar.getBackground().mutate().setTint(color);
+        }
+        if (gridAccentBar != null && gridAccentBar.getBackground() != null) {
+            gridAccentBar.getBackground().mutate().setTint(color);
+        }
+        if (carouselMode && carouselRow != null && selectedCarouselIndex >= 0 && selectedCarouselIndex < carouselRow.getChildCount()) {
+            View child = carouselRow.getChildAt(selectedCarouselIndex);
+            AppTileAdapter.setSelected(child, child.hasFocus() || carouselRow.hasFocus(), false, color, true);
+        }
+        else if (!carouselMode && appGrid != null && appGrid.getSelectedView() != null && appGrid.hasFocus()) {
+            AppTileAdapter.setSelected(appGrid.getSelectedView(), true, false, color, false);
+        }
+    }
+
+    private void updateAccentForEntry(AppTileAdapter.Entry entry, boolean allowRetry) {
+        accentHandler.removeCallbacksAndMessages(null);
+        if (entry == null || appAdapter == null) {
+            applyAccentColor(CoverColorExtractor.DEFAULT_ACCENT);
+            return;
+        }
+        final int appId = entry.app.getAppId();
+        Integer cached = accentCache.get(appId);
+        if (cached != null) {
+            applyAccentColor(cached);
+            return;
+        }
+        Bitmap bmp = appAdapter.getCachedPosterBitmap(entry.app);
+        if (bmp != null) {
+            int color = CoverColorExtractor.extractAccent(bmp);
+            accentCache.put(appId, color);
+            applyAccentColor(color);
+        }
+        else {
+            applyAccentColor(CoverColorExtractor.DEFAULT_ACCENT);
+            if (allowRetry) {
+                accentHandler.postDelayed(() -> {
+                    if (!isFinishing() && !isDestroyed() && focusedAppId == appId) {
+                        updateAccentForEntry(entry, false);
+                    }
+                }, 350);
+            }
+        }
     }
 
     private void updateShowcase() {
@@ -1152,9 +1425,10 @@ public class MainActivity extends Activity {
             runningHeroPanel.setVisibility(View.GONE);
         }
 
-        // 2) Compact focused game bar + GPU-blurred full-screen fanart backdrop
-        int pos = appGrid.getSelectedItemPosition();
-        if (pos < 0 || pos >= appAdapter.getCount()) {
+        // 2) Active mode visibility + focused entry
+        int count = appAdapter.getCount();
+        int pos = carouselMode ? selectedCarouselIndex : appGrid.getSelectedItemPosition();
+        if (pos < 0 || pos >= count) {
             int runningPos = findRunningAppPosition();
             pos = runningPos >= 0 ? runningPos : 0;
         }
@@ -1163,33 +1437,62 @@ public class MainActivity extends Activity {
             return;
         }
 
+        boolean isRunning = lastRunningAppId != 0 && entry.app.getAppId() == lastRunningAppId;
+        boolean otherRunning = lastRunningAppId != 0 && !isRunning;
+        int primaryActionRes = isRunning ? R.string.action_resume
+                : otherRunning ? R.string.action_quit_launch
+                : R.string.action_launch;
+
+        if (carouselContainer != null) {
+            carouselContainer.setVisibility(carouselMode ? View.VISIBLE : View.GONE);
+        }
+        if (gridContainer != null) {
+            gridContainer.setVisibility(carouselMode ? View.GONE : View.VISIBLE);
+        }
+
+        if (carouselGameTitle != null) {
+            carouselGameTitle.setText(entry.app.getAppName());
+        }
+        if (carouselSpecBadge != null) {
+            carouselSpecBadge.setText(spec);
+        }
+        if (carouselIndexBadge != null) {
+            carouselIndexBadge.setText((pos + 1) + " / " + count);
+        }
+        if (carouselActionPrimary != null) {
+            carouselActionPrimary.setText(primaryActionRes);
+        }
+
         if (focusedBar != null) {
             focusedBar.setVisibility(View.VISIBLE);
         }
-        if (libraryCount != null) {
-            libraryCount.setText(getString(R.string.main_library_count, appAdapter.getCount()));
+        if (focusedGameTitle != null) {
+            focusedGameTitle.setText(entry.app.getAppName());
         }
-        focusedGameTitle.setText(entry.app.getAppName());
-        focusedSpecBadge.setText(spec);
-
-        boolean isRunning = lastRunningAppId != 0 && entry.app.getAppId() == lastRunningAppId;
-        boolean otherRunning = lastRunningAppId != 0 && !isRunning;
-        focusedGameHints.setText(isRunning ? R.string.hero_hints_running
-                : otherRunning ? R.string.hero_hints_other_running
-                : R.string.hero_hints_ready);
+        if (focusedSpecBadge != null) {
+            focusedSpecBadge.setText(spec);
+        }
+        if (gridActionPrimary != null) {
+            gridActionPrimary.setText(primaryActionRes);
+        }
+        if (libraryCount != null) {
+            libraryCount.setText(getString(R.string.main_library_count, count));
+        }
 
         if (focusedAppId != entry.app.getAppId()) {
             focusedAppId = entry.app.getAppId();
+            updateAccentForEntry(entry, true);
             if (ambientBackdrop != null) {
                 ambientBackdrop.animate().cancel();
-                ambientBackdrop.setAlpha(0.28f);
+                ambientBackdrop.setAlpha(0.30f);
                 appAdapter.loadPosterInto(entry.app, ambientBackdrop, ambientBackdropFallback);
-                ambientBackdrop.animate().alpha(0.58f).setDuration(240).start();
+                ambientBackdrop.animate().alpha(0.62f).setDuration(240).start();
             }
-            if (focusedGameTitle != null) {
-                focusedGameTitle.animate().cancel();
-                focusedGameTitle.setAlpha(0.65f);
-                focusedGameTitle.animate().alpha(1f).setDuration(160).start();
+            TextView titleView = carouselMode ? carouselGameTitle : focusedGameTitle;
+            if (titleView != null) {
+                titleView.animate().cancel();
+                titleView.setAlpha(0.55f);
+                titleView.animate().alpha(1f).setDuration(170).start();
             }
         }
     }
@@ -1199,7 +1502,7 @@ public class MainActivity extends Activity {
             View child = appGrid.getChildAt(i);
             boolean on = child == tile;
             if (on != child.findViewById(R.id.tileCard).isActivated()) {
-                AppTileAdapter.setSelected(child, on, true);
+                AppTileAdapter.setSelected(child, on, true, currentAccentColor, false);
             }
         }
         highlightedTile = tile;

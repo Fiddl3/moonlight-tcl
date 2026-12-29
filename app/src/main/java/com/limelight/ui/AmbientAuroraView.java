@@ -11,6 +11,8 @@ import android.util.AttributeSet;
 import android.view.View;
 import android.view.animation.LinearInterpolator;
 
+import com.limelight.utils.CoverColorExtractor;
+
 /**
  * Lightweight ambient aurora backdrop matching GameSplash.exe on VM 206.
  * Pre-allocates all gradients in onSizeChanged() so onDraw() performs zero allocations.
@@ -24,6 +26,7 @@ public final class AmbientAuroraView extends View {
     private final Paint paintIndigo = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint paintSky = new Paint(Paint.ANTI_ALIAS_FLAG);
 
+    private int accentColor = CoverColorExtractor.DEFAULT_ACCENT;
     private float radiusCyan;
     private float radiusIndigo;
     private float radiusSky;
@@ -42,6 +45,30 @@ public final class AmbientAuroraView extends View {
         super(context, attrs, defStyleAttr);
     }
 
+    public void setAccentColor(int color) {
+        if (this.accentColor == color) {
+            return;
+        }
+        this.accentColor = color;
+        rebuildShaders();
+        invalidate();
+    }
+
+    private void rebuildShaders() {
+        if (radiusCyan <= 0f) {
+            return;
+        }
+        int primaryRGB = accentColor & 0x00FFFFFF;
+        int shiftedRGB = CoverColorExtractor.shiftHue(accentColor, 42f, 0.85f) & 0x00FFFFFF;
+        int skyRGB = CoverColorExtractor.shiftHue(accentColor, -24f, 0.90f) & 0x00FFFFFF;
+        paintCyan.setShader(new RadialGradient(0f, 0f, radiusCyan,
+                0x3A000000 | primaryRGB, primaryRGB, Shader.TileMode.CLAMP));
+        paintIndigo.setShader(new RadialGradient(0f, 0f, radiusIndigo,
+                0x2E000000 | shiftedRGB, shiftedRGB, Shader.TileMode.CLAMP));
+        paintSky.setShader(new RadialGradient(0f, 0f, radiusSky,
+                0x24000000 | skyRGB, skyRGB, Shader.TileMode.CLAMP));
+    }
+
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
@@ -52,13 +79,7 @@ public final class AmbientAuroraView extends View {
         radiusCyan = maxDim * 0.44f;
         radiusIndigo = maxDim * 0.48f;
         radiusSky = maxDim * 0.38f;
-
-        paintCyan.setShader(new RadialGradient(0f, 0f, radiusCyan,
-                0x3638BDF8, 0x0038BDF8, Shader.TileMode.CLAMP));
-        paintIndigo.setShader(new RadialGradient(0f, 0f, radiusIndigo,
-                0x2E6366F1, 0x006366F1, Shader.TileMode.CLAMP));
-        paintSky.setShader(new RadialGradient(0f, 0f, radiusSky,
-                0x240EA5E9, 0x000EA5E9, Shader.TileMode.CLAMP));
+        rebuildShaders();
     }
 
     public void startAmbient() {

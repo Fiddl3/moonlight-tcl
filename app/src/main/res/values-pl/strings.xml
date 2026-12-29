@@ -450,4 +450,15 @@
     <string name="update_permission_title">Wymagane uprawnienie instalacji</string>
     <string name="update_permission_message">Zezwól raz aplikacji Moonlight TCL na instalowanie z nieznanych źródeł, aby aktualizacje instalowały się bezpośrednio na TV.</string>
     <string name="update_open_settings">Otwórz ustawienia</string>
+
+    <string name="main_switch_to_grid">Widok siatki</string>
+    <string name="main_switch_to_carousel">Widok karuzeli</string>
+    <string name="keycap_ok">OK</string>
+    <string name="keycap_menu">MENU / Y</string>
+    <string name="keycap_up">▲</string>
+    <string name="action_launch">Uruchom</string>
+    <string name="action_resume">Wznów</string>
+    <string name="action_quit_launch">Zamknij i uruchom</string>
+    <string name="action_options">Opcje</string>
+    <string name="action_servers">Serwery</string>
 </resources>

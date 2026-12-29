@@ -331,6 +331,11 @@ public class CachedAppAssetLoader {
                 (bitmap.originalWidth == 628 && bitmap.originalHeight == 888); // GFE 3.0
     }
 
+    public Bitmap getCachedBitmap(NvApp app) {
+        ScaledBitmap bmp = memoryLoader.loadBitmapFromCache(new LoaderTuple(computer, app));
+        return (bmp != null && !isBitmapPlaceholder(bmp)) ? bmp.bitmap : null;
+    }
+
     public boolean populateImageView(NvApp app, ImageView imgView, TextView textView) {
         LoaderTuple tuple = new LoaderTuple(computer, app);
 

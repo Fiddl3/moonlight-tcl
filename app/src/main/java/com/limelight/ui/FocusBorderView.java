@@ -12,6 +12,8 @@ import android.util.AttributeSet;
 import android.view.View;
 import android.view.animation.LinearInterpolator;
 
+import com.limelight.utils.CoverColorExtractor;
+
 /**
  * Animated concentric focus border rendered OUTSIDE tileCard so clipToOutline never crops it.
  * Uses a rotating GPU SweepGradient with zero per-frame allocations.
@@ -19,15 +21,6 @@ import android.view.animation.LinearInterpolator;
  */
 public final class FocusBorderView extends View {
     private static final int ROTATION_DURATION_MS = 3200;
-    private static final int[] GRADIENT_COLORS = {
-            0xFF38BDF8,
-            0xFF7DD3FC,
-            0xFFFFFFFF,
-            0xFF38BDF8,
-            0xFF6366F1,
-            0xFF0EA5E9,
-            0xFF38BDF8
-    };
     private static final float[] GRADIENT_POSITIONS = {
             0f, 0.12f, 0.22f, 0.34f, 0.62f, 0.84f, 1f
     };
@@ -38,6 +31,8 @@ public final class FocusBorderView extends View {
     private final RectF borderRect = new RectF();
     private final Matrix shaderMatrix = new Matrix();
 
+    private int accentColor = CoverColorExtractor.DEFAULT_ACCENT;
+    private int[] gradientColors = buildPalette(CoverColorExtractor.DEFAULT_ACCENT);
     private SweepGradient shader;
     private float glowRadius;
     private float borderRadius;
@@ -73,6 +68,34 @@ public final class FocusBorderView extends View {
         borderPaint.setAlpha(255);
     }
 
+    private static int[] buildPalette(int color) {
+        int light = CoverColorExtractor.lighten(color, 0.42f);
+        int shiftedPlus = CoverColorExtractor.shiftHue(color, 35f, 0.82f);
+        int shiftedMinus = CoverColorExtractor.shiftHue(color, -20f, 0.92f);
+        return new int[] { color, light, 0xFFFFFFFF, color, shiftedPlus, shiftedMinus, color };
+    }
+
+    public void setAccentColor(int color) {
+        if (this.accentColor == color) {
+            return;
+        }
+        this.accentColor = color;
+        this.gradientColors = buildPalette(color);
+        rebuildShader();
+        invalidate();
+    }
+
+    private void rebuildShader() {
+        if (getWidth() <= 0 || getHeight() <= 0) {
+            return;
+        }
+        shader = new SweepGradient(centerX, centerY, gradientColors, GRADIENT_POSITIONS);
+        shaderMatrix.setRotate(angle, centerX, centerY);
+        shader.setLocalMatrix(shaderMatrix);
+        glowPaint.setShader(shader);
+        borderPaint.setShader(shader);
+    }
+
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
@@ -92,11 +115,7 @@ public final class FocusBorderView extends View {
         borderRadius = 14.75f * density;
         borderRect.set(borderInset, borderInset, w - borderInset, h - borderInset);
 
-        shader = new SweepGradient(centerX, centerY, GRADIENT_COLORS, GRADIENT_POSITIONS);
-        shaderMatrix.setRotate(angle, centerX, centerY);
-        shader.setLocalMatrix(shaderMatrix);
-        glowPaint.setShader(shader);
-        borderPaint.setShader(shader);
+        rebuildShader();
     }
 
     public void setActive(boolean active, boolean animate) {

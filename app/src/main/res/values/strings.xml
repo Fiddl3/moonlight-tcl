@@ -548,4 +548,15 @@
     <string name="update_permission_title">Install permission required</string>
     <string name="update_permission_message">Allow Moonlight TCL to install unknown apps once so it can apply updates directly on the TV.</string>
     <string name="update_open_settings">Open settings</string>
+
+    <string name="main_switch_to_grid">Grid view</string>
+    <string name="main_switch_to_carousel">Cinema shelf view</string>
+    <string name="keycap_ok">OK</string>
+    <string name="keycap_menu">MENU / Y</string>
+    <string name="keycap_up">▲</string>
+    <string name="action_launch">Launch</string>
+    <string name="action_resume">Resume</string>
+    <string name="action_quit_launch">Quit &amp; launch</string>
+    <string name="action_options">Options</string>
+    <string name="action_servers">Servers</string>
 </resources>

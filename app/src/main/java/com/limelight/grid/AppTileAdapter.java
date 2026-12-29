@@ -1,6 +1,7 @@
 package com.limelight.grid;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -19,6 +20,7 @@ import com.limelight.grid.assets.NetworkAssetLoader;
 import com.limelight.nvstream.http.ComputerDetails;
 import com.limelight.nvstream.http.NvApp;
 import com.limelight.ui.FocusBorderView;
+import com.limelight.utils.CoverColorExtractor;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -34,8 +36,8 @@ public final class AppTileAdapter extends BaseAdapter {
     /** Box art the host serves is 600x800; the tile is 150 dp wide */
     private static final int ART_WIDTH_PX = 300;
     private static final int TILE_WIDTH_DP = 150;
-    private static final float SELECTED_SCALE = 1.05f;
-    private static final float UNFOCUSED_ALPHA = 0.88f;
+    private static final float SELECTED_SCALE = 1.06f;
+    private static final float UNFOCUSED_ALPHA = 0.78f;
     private static final DecelerateInterpolator FOCUS_INTERPOLATOR = new DecelerateInterpolator(2f);
 
     public static final class Entry {
@@ -164,6 +166,19 @@ public final class AppTileAdapter extends BaseAdapter {
         loader.populateImageView(app, imageView, fallbackText);
     }
 
+    public Bitmap getCachedPosterBitmap(NvApp app) {
+        return loader.getCachedBitmap(app);
+    }
+
+    public void bindTileView(View tile, Entry entry, boolean selected, int accentColor, boolean carouselMode) {
+        ImageView image = tile.findViewById(R.id.grid_image);
+        TextView name = tile.findViewById(R.id.grid_text);
+        loader.populateImageView(entry.app, image, name);
+        tile.findViewById(R.id.runningBadge).setVisibility(entry.running ? View.VISIBLE : View.GONE);
+        tile.setTag(R.id.tileCard, entry.hidden);
+        setSelected(tile, selected, false, accentColor, carouselMode);
+    }
+
     @Override
     public int getCount() {
         return shown.size();
@@ -197,30 +212,39 @@ public final class AppTileAdapter extends BaseAdapter {
         return convertView;
     }
 
-    /** Animated concentric gradient border (outside clipToOutline), GPU-colored shadow, zoom & subtle dim */
+    /** Animated concentric gradient border (outside clipToOutline), GPU-colored shadow, lift & dim */
     public static void setSelected(View tile, boolean selected, boolean animate) {
+        setSelected(tile, selected, animate, CoverColorExtractor.DEFAULT_ACCENT, false);
+    }
+
+    public static void setSelected(View tile, boolean selected, boolean animate, int accentColor, boolean carouselMode) {
         View card = tile.findViewById(R.id.tileCard);
         FocusBorderView border = tile.findViewById(R.id.focusBorder);
         boolean hidden = Boolean.TRUE.equals(tile.getTag(R.id.tileCard));
-        float targetAlpha = hidden ? 0.40f : (selected ? 1f : UNFOCUSED_ALPHA);
-        float scale = selected ? SELECTED_SCALE : 1f;
+        float unfocusedAlpha = carouselMode ? 0.72f : UNFOCUSED_ALPHA;
+        float targetAlpha = hidden ? 0.40f : (selected ? 1f : unfocusedAlpha);
+        float scale = selected ? (carouselMode ? 1.075f : SELECTED_SCALE) : (carouselMode ? 0.95f : 1f);
+        float density = tile.getResources().getDisplayMetrics().density;
+        float liftPx = (selected ? (carouselMode ? -8f : -4f) : 0f) * density;
 
         if (card != null) {
             card.setActivated(selected);
-            float density = tile.getResources().getDisplayMetrics().density;
-            card.setOutlineSpotShadowColor(selected ? 0xCC38BDF8 : 0xFF000000);
-            card.setOutlineAmbientShadowColor(selected ? 0x6638BDF8 : 0x66000000);
-            card.setElevation((selected ? 12f : 2f) * density);
+            int rgb = accentColor & 0x00FFFFFF;
+            card.setOutlineSpotShadowColor(selected ? (0xD9000000 | rgb) : 0xFF000000);
+            card.setOutlineAmbientShadowColor(selected ? (0x66000000 | rgb) : 0x66000000);
+            card.setElevation((selected ? 14f : 2f) * density);
         }
         if (border != null) {
+            border.setAccentColor(accentColor);
             border.setActive(selected, animate);
         }
         if (animate) {
             tile.animate()
                     .scaleX(scale)
                     .scaleY(scale)
+                    .translationY(liftPx)
                     .alpha(targetAlpha)
-                    .setDuration(140)
+                    .setDuration(150)
                     .setInterpolator(FOCUS_INTERPOLATOR)
                     .start();
         }
@@ -228,6 +252,7 @@ public final class AppTileAdapter extends BaseAdapter {
             tile.animate().cancel();
             tile.setScaleX(scale);
             tile.setScaleY(scale);
+            tile.setTranslationY(liftPx);
             tile.setAlpha(targetAlpha);
         }
     }
