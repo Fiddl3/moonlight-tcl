@@ -523,10 +523,8 @@
                     android:layout_height="248dp"
                     android:clipChildren="false"
                     android:clipToPadding="false"
-                    android:fadingEdgeLength="28dp"
+                    android:fadingEdgeLength="36dp"
                     android:focusable="false"
-                    android:paddingStart="34dp"
-                    android:paddingEnd="34dp"
                     android:requiresFadingEdge="horizontal"
                     android:scrollbars="none">
 
@@ -538,7 +536,9 @@
                         android:clipToPadding="false"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
+                        android:paddingStart="34dp"
                         android:paddingTop="16dp"
+                        android:paddingEnd="34dp"
                         android:paddingBottom="14dp" />
                 </HorizontalScrollView>
             </LinearLayout>

@@ -66,7 +66,8 @@
         android:id="@+id/focusBorder"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:elevation="13dp"
+        android:elevation="15dp"
         android:focusable="false"
+        android:outlineProvider="none"
         android:visibility="gone" />
 </FrameLayout>
