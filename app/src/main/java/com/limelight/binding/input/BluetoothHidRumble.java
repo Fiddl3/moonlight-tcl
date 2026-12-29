@@ -58,6 +58,7 @@ public final class BluetoothHidRumble {
         try {
             ok = HiddenApiBypass.addHiddenApiExemptions(
                     "Landroid/bluetooth/BluetoothHidHost;",
+                    "Landroid/bluetooth/BluetoothDevice;",
                     "Landroid/view/InputDevice;");
         } catch (Throwable t) {
             LimeLog.warning("Bluetooth HID rumble: hidden API exemption failed: " + t);
@@ -618,7 +619,144 @@ public final class BluetoothHidRumble {
      * 2 charging cable), bits 1-0 level (0 critical .. 3 full).
      */
     public static final int XBOX_BATTERY_REPORT_ID = 0x04;
+    public static final int DUALSENSE_BT_INPUT_REPORT_ID = 0x31;
+    public static final int DUALSENSE_BT_FEATURE_CALIBRATION_ID = 0x05;
+    public static final int DUALSHOCK4_BT_INPUT_REPORT_ID = 0x11;
+    public static final int DUALSHOCK4_BT_FEATURE_CALIBRATION_ID = 0x02;
+    public static final int SWITCH_BT_INPUT_REPORT_ID = 0x30;
     private static final byte[] XBOX_LEVEL_PERCENT = {10, 35, 65, 100};
+    private static final byte[] SWITCH_LEVEL_PERCENT = {5, 25, 50, 75, 100};
+
+    public static boolean isDualSense(int vendorId, int productId) {
+        return vendorId == 0x054c && (productId == 0x0ce6 || productId == 0x0df2);
+    }
+
+    public static boolean isDualShock4(int vendorId, int productId) {
+        return vendorId == 0x054c && (productId == 0x05c4 || productId == 0x09cc);
+    }
+
+    public static boolean isSwitch(int vendorId, int productId) {
+        return vendorId == 0x057e && (productId == 0x2009 || productId == 0x2006 || productId == 0x2007);
+    }
+
+    /** Calls the hidden BluetoothDevice.getBatteryLevel() API safely. Returns 0..100 or -1. */
+    public static int getBluetoothBatteryLevel(BluetoothDevice device) {
+        if (device == null) {
+            return -1;
+        }
+        try {
+            Method m = findMethod(BluetoothDevice.class, "getBatteryLevel");
+            if (m == null) {
+                return -1;
+            }
+            Object res = m.invoke(device);
+            if (res instanceof Integer) {
+                int level = (Integer) res;
+                return (level >= 0 && level <= 100) ? level : -1;
+            }
+        } catch (Throwable t) {
+            LimeLog.debug("Bluetooth battery: getBatteryLevel failed: " + t);
+        }
+        return -1;
+    }
+
+    /** DualSense / DualSense Edge Bluetooth input report 0x31 (byte 54 = status0). */
+    public static BatteryInfo parseDualSenseBtBattery(byte[] report, int offset, int length) {
+        if (report == null || length < 55 || offset < 0 || offset + length > report.length) {
+            return null;
+        }
+        if ((report[offset] & 0xFF) != DUALSENSE_BT_INPUT_REPORT_ID) {
+            return null;
+        }
+        int status = report[offset + 54] & 0xFF;
+        int level = status & 0x0F;
+        int chargeState = (status >> 4) & 0x0F;
+        byte state;
+        byte pct;
+        if (chargeState == 0x0) {
+            state = MoonBridge.LI_BATTERY_STATE_DISCHARGING;
+            pct = (byte) Math.min(level * 10 + 5, 100);
+        } else if (chargeState == 0x1) {
+            state = MoonBridge.LI_BATTERY_STATE_CHARGING;
+            pct = (byte) Math.min(level * 10 + 5, 100);
+        } else if (chargeState == 0x2) {
+            state = MoonBridge.LI_BATTERY_STATE_FULL;
+            pct = 100;
+        } else {
+            return null;
+        }
+        return new BatteryInfo(state, pct, status);
+    }
+
+    /** DualShock 4 Bluetooth input report 0x11 (byte 32 = battery + cable bit). */
+    public static BatteryInfo parseDualShock4BtBattery(byte[] report, int offset, int length) {
+        if (report == null || length < 33 || offset < 0 || offset + length > report.length) {
+            return null;
+        }
+        if ((report[offset] & 0xFF) != DUALSHOCK4_BT_INPUT_REPORT_ID) {
+            return null;
+        }
+        int status = report[offset + 32] & 0xFF;
+        boolean cable = (status & 0x10) != 0;
+        int level = status & 0x0F;
+        byte state;
+        byte pct;
+        if (!cable) {
+            state = MoonBridge.LI_BATTERY_STATE_DISCHARGING;
+            pct = (byte) Math.min(level * 10 + 5, 100);
+        } else if (level >= 10) {
+            state = MoonBridge.LI_BATTERY_STATE_FULL;
+            pct = 100;
+        } else {
+            state = MoonBridge.LI_BATTERY_STATE_CHARGING;
+            pct = (byte) Math.min(level * 10, 100);
+        }
+        return new BatteryInfo(state, pct, status);
+    }
+
+    /** Switch Pro Controller / Joy-Con Bluetooth input report 0x30 (byte 2 high nibble = battery+charging). */
+    public static BatteryInfo parseSwitchBtBattery(byte[] report, int offset, int length) {
+        if (report == null || length < 3 || offset < 0 || offset + length > report.length) {
+            return null;
+        }
+        if ((report[offset] & 0xFF) != SWITCH_BT_INPUT_REPORT_ID) {
+            return null;
+        }
+        int b = report[offset + 2] & 0xFF;
+        boolean charging = (b & 0x10) != 0;
+        int lvl = (b >> 5) & 0x07;
+        if (lvl > 4) {
+            lvl = 4;
+        }
+        byte pct = SWITCH_LEVEL_PERCENT[lvl];
+        byte state = charging
+                ? (pct >= 100 ? MoonBridge.LI_BATTERY_STATE_FULL : MoonBridge.LI_BATTERY_STATE_CHARGING)
+                : MoonBridge.LI_BATTERY_STATE_DISCHARGING;
+        return new BatteryInfo(state, pct, b);
+    }
+
+    /** Dispatches HID Bluetooth battery report parsing by controller VID/PID. */
+    public static BatteryInfo parseHidBatteryForPad(int vendorId, int productId, byte[] report, int offset, int length) {
+        if (report == null || length <= 0 || offset < 0 || offset + length > report.length) {
+            return null;
+        }
+        if (isDualSense(vendorId, productId)) {
+            return parseDualSenseBtBattery(report, offset, length);
+        }
+        if (isDualShock4(vendorId, productId)) {
+            return parseDualShock4BtBattery(report, offset, length);
+        }
+        if (isSwitch(vendorId, productId)) {
+            return parseSwitchBtBattery(report, offset, length);
+        }
+        if (reportFormatFor(vendorId, productId) == XBOX_03) {
+            byte[] slice = (offset == 0 && length == report.length)
+                    ? report
+                    : Arrays.copyOfRange(report, offset, offset + length);
+            return parseXboxBattery(slice);
+        }
+        return null;
+    }
 
     public static final class BatteryInfo {
         public final byte state;
@@ -711,6 +849,7 @@ public final class BluetoothHidRumble {
     private volatile boolean closed;
     private volatile Context receiverContext;
     private volatile ReportListener reportListener;
+    private volatile Runnable readyListener;
 
     private final BroadcastReceiver reportReceiver = new BroadcastReceiver() {
         @Override
@@ -747,6 +886,13 @@ public final class BluetoothHidRumble {
         reportListener = listener;
     }
 
+    public void setReadyListener(Runnable listener) {
+        readyListener = listener;
+        if (listener != null && isReady()) {
+            listener.run();
+        }
+    }
+
     private final BluetoothProfile.ServiceListener listener = new BluetoothProfile.ServiceListener() {
         @Override
         public void onServiceConnected(int profile, BluetoothProfile connectedProxy) {
@@ -764,6 +910,10 @@ public final class BluetoothHidRumble {
             proxy = connectedProxy;
             if (sendDataMethod == null) {
                 LimeLog.warning("Bluetooth HID rumble: " + cls.getName() + " has no reachable sendData()");
+            }
+            Runnable onReady = readyListener;
+            if (onReady != null && isReady()) {
+                onReady.run();
             }
         }
 
@@ -928,7 +1078,12 @@ public final class BluetoothHidRumble {
 
     /** GET_REPORT for an input report; the payload arrives through the ReportListener. */
     public boolean requestInputReport(BluetoothDevice device, int reportId) {
-        return invoke(getReportMethod, device, REPORT_TYPE_INPUT, (byte) reportId, 64);
+        return requestInputReport(device, reportId, 64);
+    }
+
+    /** GET_REPORT for an input report with an explicit buffer size; the payload arrives through ReportListener. */
+    public boolean requestInputReport(BluetoothDevice device, int reportId, int bufferSize) {
+        return invoke(getReportMethod, device, REPORT_TYPE_INPUT, (byte) reportId, bufferSize);
     }
 
     /** One-time setup a pad family needs before its first rumble report. Blocking; call on the rumble thread. */

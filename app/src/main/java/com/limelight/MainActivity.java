@@ -523,17 +523,29 @@ public class MainActivity extends Activity {
 
     // ---- Permissions ----
 
-    // Bluetooth pads rumble through the Bluetooth stack (BluetoothHidRumble), which needs the Nearby
-    // devices permission. Ask once while rumble is on.
+    // Bluetooth pads use the Bluetooth stack (BluetoothHidRumble & battery reading), which needs the
+    // Nearby devices permission. Ask once while rumble, battery reporting, or gamepad notices are on.
     private void maybeRequestBluetoothPermission() {
         SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
-        if (!PreferenceConfiguration.readPreferences(this).enableRumble
+        PreferenceConfiguration cfg = PreferenceConfiguration.readPreferences(this);
+        if (!(cfg.enableRumble || cfg.enableBatteryReport || cfg.gamepadNotices)
                 || BluetoothHidRumble.hasPermission(this)
                 || prefs.getBoolean(BT_PERMISSION_ASKED_PREF, false)) {
             return;
         }
         prefs.edit().putBoolean(BT_PERMISSION_ASKED_PREF, true).apply();
         requestPermissions(new String[] { Manifest.permission.BLUETOOTH_CONNECT }, BT_PERMISSION_REQUEST_CODE);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == BT_PERMISSION_REQUEST_CODE && completeOnCreateCalled) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                stopGamepadStrip();
+                startGamepadStrip();
+            }
+        }
     }
 
     // ---- Header ----

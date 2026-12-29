@@ -1148,18 +1148,41 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         }
 
         if (!batteryPresent) {
-            // No battery from the kernel (this TV exposes none for HID devices): a Bluetooth pad is asked directly,
-            // the answer arrives in onBtBatteryLevel() (GATT) or onBtHidReport() (HID report)
+            // No battery from the kernel (this TV exposes none for HID devices): check the BT stack, GATT,
+            // raw HCI snoop reports, or ask the pad directly over HID Host GET_REPORT
             if (context.rawBatteryStatus >= 0) {
                 reportRawBattery(context);
             }
             else if (context.btBattery != null) {
                 context.btBattery.refresh();
             }
-            else if (btHidRumble != null && btHidRumble.isReady() && context.btDevice != null
-                    && context.btDevice.getType() == BluetoothDevice.DEVICE_TYPE_CLASSIC
-                    && BluetoothHidRumble.reportFormatFor(context.vendorId, context.productId) == BluetoothHidRumble.XBOX_03) {
-                btHidRumble.requestInputReport(context.btDevice, BluetoothHidRumble.XBOX_BATTERY_REPORT_ID);
+            else {
+                if (context.btDevice != null) {
+                    int btLvl = BluetoothHidRumble.getBluetoothBatteryLevel(context.btDevice);
+                    if (btLvl >= 0 && btLvl <= 100) {
+                        reportBtBattery(context, "BT stack", MoonBridge.LI_BATTERY_STATE_UNKNOWN, (byte) btLvl, false);
+                    }
+                }
+                if (btHidRumble != null && btHidRumble.isReady() && context.btDevice != null) {
+                    if (BluetoothHidRumble.isDualSense(context.vendorId, context.productId)) {
+                        if (!context.hidBatteryPreludeSent) {
+                            context.hidBatteryPreludeSent = true;
+                            btHidRumble.requestFeatureReport(context.btDevice, BluetoothHidRumble.DUALSENSE_BT_FEATURE_CALIBRATION_ID);
+                        }
+                        btHidRumble.requestInputReport(context.btDevice, BluetoothHidRumble.DUALSENSE_BT_INPUT_REPORT_ID, 78);
+                    }
+                    else if (BluetoothHidRumble.isDualShock4(context.vendorId, context.productId)) {
+                        if (!context.hidBatteryPreludeSent) {
+                            context.hidBatteryPreludeSent = true;
+                            btHidRumble.requestFeatureReport(context.btDevice, BluetoothHidRumble.DUALSHOCK4_BT_FEATURE_CALIBRATION_ID);
+                        }
+                        btHidRumble.requestInputReport(context.btDevice, BluetoothHidRumble.DUALSHOCK4_BT_INPUT_REPORT_ID, 78);
+                    }
+                    else if (context.btDevice.getType() == BluetoothDevice.DEVICE_TYPE_CLASSIC
+                            && BluetoothHidRumble.reportFormatFor(context.vendorId, context.productId) == BluetoothHidRumble.XBOX_03) {
+                        btHidRumble.requestInputReport(context.btDevice, BluetoothHidRumble.XBOX_BATTERY_REPORT_ID, 64);
+                    }
+                }
             }
             return;
         }
@@ -1226,8 +1249,8 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
                 if (ctx.btDevice == null || !device.getAddress().equals(ctx.btDevice.getAddress())) {
                     continue;
                 }
-                BluetoothHidRumble.BatteryInfo battery = BluetoothHidRumble.reportFormatFor(ctx.vendorId, ctx.productId) == BluetoothHidRumble.XBOX_03
-                        ? BluetoothHidRumble.parseXboxBattery(report) : null;
+                BluetoothHidRumble.BatteryInfo battery = BluetoothHidRumble.parseHidBatteryForPad(
+                        ctx.vendorId, ctx.productId, report, 0, report.length);
                 if (battery != null) {
                     reportBtBattery(ctx, "HID report " + battery, battery.state, battery.percentage, true);
                 }
@@ -3691,6 +3714,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         public int lastReportedBatteryStatus;
         public float lastReportedBatteryCapacity;
         public boolean btBatteryLogged;
+        boolean hidBatteryPreludeSent;
         volatile boolean logNextBattery;
         public volatile BluetoothGattBattery btBattery;
         // Read through the Bluetooth packet log (rawReportPads); the charge byte of the last report, -1 before the first
