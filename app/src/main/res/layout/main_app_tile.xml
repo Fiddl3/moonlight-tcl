@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One app in the grid: box art in a rounded card (3:4), inner padding absorbs the 1.045x focus zoom cleanly -->
+<!-- One app in the grid: box art in a rounded card (3:4), 8dp padding absorbs the 1.045x focus zoom cleanly -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="144dp"
-    android:layout_height="202dp"
+    android:layout_width="148dp"
+    android:layout_height="208dp"
     android:clipChildren="false"
     android:clipToPadding="false"
-    android:padding="7dp">
+    android:padding="8dp">
 
     <FrameLayout
         android:id="@+id/tileCard"
@@ -13,6 +13,7 @@
         android:layout_height="match_parent"
         android:background="@drawable/main_tile_bg"
         android:clipToOutline="true"
+        android:elevation="2dp"
         android:foreground="@drawable/main_tile_ring">
 
         <ImageView

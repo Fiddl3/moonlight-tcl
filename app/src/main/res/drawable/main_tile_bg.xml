@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Poster card: rounded, midnight navy surface with subtle rim -->
+<!-- Poster card: translucent midnight navy surface with subtle rim -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <corners android:radius="14dp" />
-    <solid android:color="#FF131B2E" />
-    <stroke android:width="1dp" android:color="#1FFFFFFF" />
+    <solid android:color="#D911192B" />
+    <stroke android:width="1dp" android:color="#24FFFFFF" />
 </shape>

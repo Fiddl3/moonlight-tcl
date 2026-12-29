@@ -1,6 +1,9 @@
 package com.limelight;
 
 import android.Manifest;
+import android.animation.ObjectAnimator;
+import android.animation.PropertyValuesHolder;
+import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.AlertDialog;
@@ -12,6 +15,8 @@ import android.content.ServiceConnection;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
+import android.graphics.RenderEffect;
+import android.graphics.Shader;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
@@ -20,8 +25,12 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
 import android.preference.PreferenceManager;
+import android.provider.Settings;
 import android.text.InputFilter;
 import android.text.InputType;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -56,6 +65,7 @@ import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.preferences.SettingsActivity;
 import com.limelight.preferences.SettingsScreen;
 import com.limelight.profiles.ProfilesManager;
+import com.limelight.ui.AmbientAuroraView;
 import com.limelight.ui.GamepadStatusStrip;
 import com.limelight.ui.PanelMenu;
 import com.limelight.utils.AppUpdater;
@@ -117,20 +127,23 @@ public class MainActivity extends Activity {
     private LinearLayout stateActions;
     private TextView profilesButton;
     private TextView updateButton;
-    private View heroPanel;
-    private ImageView heroBackdrop;
-    private TextView heroBackdropFallback;
-    private ImageView heroPoster;
-    private TextView heroPosterFallback;
-    private TextView heroStatusBadge;
-    private TextView heroSpecBadge;
-    private TextView heroRunningOtherBadge;
-    private TextView heroTitle;
-    private TextView heroHints;
-    private View libraryHeader;
+    private ImageView ambientBackdrop;
+    private TextView ambientBackdropFallback;
+    private AmbientAuroraView ambientAurora;
+    private ObjectAnimator backdropAnimator;
+    private View runningHeroPanel;
+    private ImageView runningHeroPoster;
+    private TextView runningHeroPosterFallback;
+    private TextView runningHeroTitle;
+    private TextView runningHeroSpec;
+    private View focusedBar;
+    private TextView focusedGameTitle;
+    private TextView focusedGameHints;
+    private TextView focusedSpecBadge;
     private TextView libraryCount;
     private AppUpdater.ReleaseInfo availableUpdate;
-    private int heroAppId;
+    private int focusedAppId;
+    private int runningHeroAppId;
 
     private final ArrayList<ComputerDetails> computers = new ArrayList<>();
     private String selectedUuid;
@@ -264,6 +277,11 @@ public class MainActivity extends Activity {
 
         setContentView(R.layout.activity_main);
         UiHelper.notifyNewRootView(this);
+        // Remove legacy 15dp TV overscan padding so header, fanart and aurora span 100% edge-to-edge
+        View contentRoot = findViewById(android.R.id.content);
+        if (contentRoot != null) {
+            contentRoot.setPadding(0, 0, 0, 0);
+        }
         setShouldDockBigOverlays(false);
 
         // Set default preferences if we've never been run
@@ -281,18 +299,30 @@ public class MainActivity extends Activity {
         stateActions = findViewById(R.id.stateActions);
         profilesButton = findViewById(R.id.profilesButton);
         updateButton = findViewById(R.id.updateButton);
-        heroPanel = findViewById(R.id.heroPanel);
-        heroBackdrop = findViewById(R.id.heroBackdrop);
-        heroBackdropFallback = findViewById(R.id.heroBackdropFallback);
-        heroPoster = findViewById(R.id.heroPoster);
-        heroPosterFallback = findViewById(R.id.heroPosterFallback);
-        heroStatusBadge = findViewById(R.id.heroStatusBadge);
-        heroSpecBadge = findViewById(R.id.heroSpecBadge);
-        heroRunningOtherBadge = findViewById(R.id.heroRunningOtherBadge);
-        heroTitle = findViewById(R.id.heroTitle);
-        heroHints = findViewById(R.id.heroHints);
-        libraryHeader = findViewById(R.id.libraryHeader);
+        ambientBackdrop = findViewById(R.id.ambientBackdrop);
+        ambientBackdropFallback = findViewById(R.id.ambientBackdropFallback);
+        ambientAurora = findViewById(R.id.ambientAurora);
+        runningHeroPanel = findViewById(R.id.runningHeroPanel);
+        runningHeroPoster = findViewById(R.id.runningHeroPoster);
+        runningHeroPosterFallback = findViewById(R.id.runningHeroPosterFallback);
+        runningHeroTitle = findViewById(R.id.runningHeroTitle);
+        runningHeroSpec = findViewById(R.id.runningHeroSpec);
+        focusedBar = findViewById(R.id.focusedBar);
+        focusedGameTitle = findViewById(R.id.focusedGameTitle);
+        focusedGameHints = findViewById(R.id.focusedGameHints);
+        focusedSpecBadge = findViewById(R.id.focusedSpecBadge);
         libraryCount = findViewById(R.id.libraryCount);
+
+        TextView appTitle = findViewById(R.id.appTitle);
+        if (appTitle != null) {
+            SpannableString brand = new SpannableString("MOONLIGHT");
+            brand.setSpan(new ForegroundColorSpan(0xFFE2E8F0), 0, 4, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            brand.setSpan(new ForegroundColorSpan(0xFF38BDF8), 4, 9, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            appTitle.setText(brand);
+        }
+        if (ambientBackdrop != null) {
+            ambientBackdrop.setRenderEffect(RenderEffect.createBlurEffect(26f, 26f, Shader.TileMode.CLAMP));
+        }
 
         findViewById(R.id.settingsButton).setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
         findViewById(R.id.addPcButton).setOnClickListener(v -> startActivity(new Intent(this, AddComputerManually.class)));
@@ -314,18 +344,18 @@ public class MainActivity extends Activity {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
                 highlightTile(appGrid.hasFocus() ? view : null);
-                updateHeroForSelected();
+                updateShowcase();
             }
 
             @Override
             public void onNothingSelected(AdapterView<?> parent) {
                 highlightTile(null);
-                updateHeroForSelected();
+                updateShowcase();
             }
         });
         appGrid.setOnFocusChangeListener((v, hasFocus) -> {
             highlightTile(hasFocus ? appGrid.getSelectedView() : null);
-            updateHeroForSelected();
+            updateShowcase();
         });
 
         if (selectedUuid == null) {
@@ -349,7 +379,8 @@ public class MainActivity extends Activity {
         if (completeOnCreateCalled) {
             prefConfig = PreferenceConfiguration.readPreferences(this);
             refreshProfileButton();
-            updateHeroForSelected();
+            updateShowcase();
+            startAmbientAnimations();
         }
 
         inForeground = true;
@@ -373,17 +404,20 @@ public class MainActivity extends Activity {
             appAdapter.cancelQueuedOperations();
         }
         stopGamepadStrip();
+        stopAmbientAnimations();
     }
 
     @Override
     protected void onStop() {
         super.onStop();
+        stopAmbientAnimations();
         Dialog.closeDialogs(this);
     }
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        stopAmbientAnimations();
         SpinnerDialog.closeDialogs(this);
         Dialog.closeDialogs(this);
         if (managerBinder != null) {
@@ -794,15 +828,41 @@ public class MainActivity extends Activity {
         return false;
     }
 
+    private void startAmbientAnimations() {
+        if (ambientAurora != null) {
+            ambientAurora.startAmbient();
+        }
+        if (ambientBackdrop == null || (backdropAnimator != null && backdropAnimator.isRunning())) {
+            return;
+        }
+        float scale = Settings.Global.getFloat(
+                getContentResolver(), Settings.Global.ANIMATOR_DURATION_SCALE, 1f);
+        if (scale <= 0f) {
+            return;
+        }
+        backdropAnimator = ObjectAnimator.ofPropertyValuesHolder(
+                ambientBackdrop,
+                PropertyValuesHolder.ofFloat(View.SCALE_X, 1.06f, 1.12f),
+                PropertyValuesHolder.ofFloat(View.SCALE_Y, 1.06f, 1.12f));
+        backdropAnimator.setDuration(16000);
+        backdropAnimator.setRepeatCount(ValueAnimator.INFINITE);
+        backdropAnimator.setRepeatMode(ValueAnimator.REVERSE);
+        backdropAnimator.start();
+    }
+
+    private void stopAmbientAnimations() {
+        if (ambientAurora != null) {
+            ambientAurora.stopAmbient();
+        }
+        if (backdropAnimator != null) {
+            backdropAnimator.cancel();
+            backdropAnimator = null;
+        }
+    }
+
     private void showState(boolean spinner, int iconRes, String title, String message) {
         appGrid.setVisibility(View.GONE);
-        if (heroPanel != null) {
-            heroPanel.setVisibility(View.GONE);
-        }
-        if (libraryHeader != null) {
-            libraryHeader.setVisibility(View.GONE);
-        }
-        heroAppId = 0;
+        clearShowcase();
         if (stateCard.getVisibility() != View.VISIBLE) {
             stateCard.setAlpha(0f);
             stateCard.animate().alpha(1f).setDuration(220).start();
@@ -863,13 +923,7 @@ public class MainActivity extends Activity {
         lastRawApplist = null;
         lastRunningAppId = 0;
         highlightedTile = null;
-        heroAppId = 0;
-        if (heroPanel != null) {
-            heroPanel.setVisibility(View.GONE);
-        }
-        if (libraryHeader != null) {
-            libraryHeader.setVisibility(View.GONE);
-        }
+        clearShowcase();
         appGrid.setAdapter(null);
     }
 
@@ -949,7 +1003,7 @@ public class MainActivity extends Activity {
             if (changed) {
                 appAdapter.notifyDataSetChanged();
             }
-            updateHeroForSelected();
+            updateShowcase();
         }
     }
 
@@ -1007,14 +1061,6 @@ public class MainActivity extends Activity {
         if (!appsLoaded) {
             appsLoaded = true;
             stateCard.setVisibility(View.GONE);
-            if (heroPanel != null && appAdapter.getCount() > 0) {
-                heroPanel.setAlpha(0f);
-                heroPanel.setVisibility(View.VISIBLE);
-                heroPanel.animate().alpha(1f).setDuration(220).start();
-            }
-            if (libraryHeader != null && appAdapter.getCount() > 0) {
-                libraryHeader.setVisibility(View.VISIBLE);
-            }
             appGrid.setAlpha(0f);
             appGrid.setTranslationY(12 * getResources().getDisplayMetrics().density);
             appGrid.setVisibility(View.VISIBLE);
@@ -1028,7 +1074,22 @@ public class MainActivity extends Activity {
                 appGrid.requestFocus();
             }
         }
-        updateHeroForSelected();
+        updateShowcase();
+    }
+
+    private void clearShowcase() {
+        focusedAppId = 0;
+        runningHeroAppId = 0;
+        if (runningHeroPanel != null) {
+            runningHeroPanel.setVisibility(View.GONE);
+        }
+        if (focusedBar != null) {
+            focusedBar.setVisibility(View.GONE);
+        }
+        if (ambientBackdrop != null) {
+            ambientBackdrop.animate().cancel();
+            ambientBackdrop.setImageDrawable(null);
+        }
     }
 
     private int findRunningAppPosition() {
@@ -1058,25 +1119,40 @@ public class MainActivity extends Activity {
         return spec;
     }
 
-    private void updateHeroForSelected() {
-        if (heroPanel == null || !appsLoaded || appAdapter == null || appAdapter.getCount() == 0) {
-            if (heroPanel != null) {
-                heroPanel.setVisibility(View.GONE);
-            }
-            if (libraryHeader != null) {
-                libraryHeader.setVisibility(View.GONE);
-            }
-            heroAppId = 0;
+    private void updateShowcase() {
+        if (!appsLoaded || appAdapter == null || appAdapter.getCount() == 0) {
+            clearShowcase();
             return;
         }
-        heroPanel.setVisibility(View.VISIBLE);
-        if (libraryHeader != null) {
-            libraryHeader.setVisibility(View.VISIBLE);
+        String spec = formatStreamSpec();
+
+        // 1) Active Game Hero — ONLY visible while a game is actually running (0dp gap otherwise!)
+        if (lastRunningAppId != 0 && runningHeroPanel != null) {
+            AppTileAdapter.Entry runningEntry = appAdapter.findByAppId(lastRunningAppId);
+            if (runningEntry != null) {
+                if (runningHeroPanel.getVisibility() != View.VISIBLE) {
+                    runningHeroPanel.setAlpha(0f);
+                    runningHeroPanel.setVisibility(View.VISIBLE);
+                    runningHeroPanel.animate().alpha(1f).setDuration(200).start();
+                }
+                runningHeroTitle.setText(runningEntry.app.getAppName());
+                runningHeroSpec.setText(spec);
+                if (runningHeroAppId != runningEntry.app.getAppId()) {
+                    runningHeroAppId = runningEntry.app.getAppId();
+                    appAdapter.loadPosterInto(runningEntry.app, runningHeroPoster, runningHeroPosterFallback);
+                }
+            }
+            else {
+                runningHeroAppId = 0;
+                runningHeroPanel.setVisibility(View.GONE);
+            }
         }
-        if (libraryCount != null) {
-            libraryCount.setText(getString(R.string.main_library_count, appAdapter.getCount()));
+        else if (runningHeroPanel != null) {
+            runningHeroAppId = 0;
+            runningHeroPanel.setVisibility(View.GONE);
         }
 
+        // 2) Compact focused game bar + GPU-blurred full-screen fanart backdrop
         int pos = appGrid.getSelectedItemPosition();
         if (pos < 0 || pos >= appAdapter.getCount()) {
             int runningPos = findRunningAppPosition();
@@ -1087,41 +1163,34 @@ public class MainActivity extends Activity {
             return;
         }
 
+        if (focusedBar != null) {
+            focusedBar.setVisibility(View.VISIBLE);
+        }
+        if (libraryCount != null) {
+            libraryCount.setText(getString(R.string.main_library_count, appAdapter.getCount()));
+        }
+        focusedGameTitle.setText(entry.app.getAppName());
+        focusedSpecBadge.setText(spec);
+
         boolean isRunning = lastRunningAppId != 0 && entry.app.getAppId() == lastRunningAppId;
         boolean otherRunning = lastRunningAppId != 0 && !isRunning;
+        focusedGameHints.setText(isRunning ? R.string.hero_hints_running
+                : otherRunning ? R.string.hero_hints_other_running
+                : R.string.hero_hints_ready);
 
-        heroTitle.setText(entry.app.getAppName());
-        heroSpecBadge.setText(formatStreamSpec());
-        if (isRunning) {
-            heroStatusBadge.setText(R.string.hero_status_running);
-            heroStatusBadge.setTextColor(0xFF4ADE80);
-            heroStatusBadge.setBackgroundResource(R.drawable.hero_status_running_bg);
-            heroHints.setText(R.string.hero_hints_running);
-        }
-        else {
-            heroStatusBadge.setText(R.string.hero_status_ready);
-            heroStatusBadge.setTextColor(0xFF38BDF8);
-            heroStatusBadge.setBackgroundResource(R.drawable.hero_status_ready_bg);
-            heroHints.setText(otherRunning ? R.string.hero_hints_other_running : R.string.hero_hints_ready);
-        }
-
-        if (otherRunning) {
-            AppTileAdapter.Entry runningEntry = appAdapter.findByAppId(lastRunningAppId);
-            String runningName = runningEntry != null ? runningEntry.app.getAppName() : "";
-            heroRunningOtherBadge.setText(getString(R.string.hero_running_other, runningName));
-            heroRunningOtherBadge.setVisibility(View.VISIBLE);
-        }
-        else {
-            heroRunningOtherBadge.setVisibility(View.GONE);
-        }
-
-        if (heroAppId != entry.app.getAppId()) {
-            heroAppId = entry.app.getAppId();
-            appAdapter.loadPosterInto(entry.app, heroPoster, heroPosterFallback);
-            appAdapter.loadPosterInto(entry.app, heroBackdrop, heroBackdropFallback);
-            heroPanel.animate().cancel();
-            heroTitle.setAlpha(0.6f);
-            heroTitle.animate().alpha(1f).setDuration(140).start();
+        if (focusedAppId != entry.app.getAppId()) {
+            focusedAppId = entry.app.getAppId();
+            if (ambientBackdrop != null) {
+                ambientBackdrop.animate().cancel();
+                ambientBackdrop.setAlpha(0.22f);
+                appAdapter.loadPosterInto(entry.app, ambientBackdrop, ambientBackdropFallback);
+                ambientBackdrop.animate().alpha(0.48f).setDuration(260).start();
+            }
+            if (focusedGameTitle != null) {
+                focusedGameTitle.animate().cancel();
+                focusedGameTitle.setAlpha(0.65f);
+                focusedGameTitle.animate().alpha(1f).setDuration(160).start();
+            }
         }
     }
 
@@ -1134,7 +1203,7 @@ public class MainActivity extends Activity {
             }
         }
         highlightedTile = tile;
-        updateHeroForSelected();
+        updateShowcase();
     }
 
     private void saveHiddenApps() {

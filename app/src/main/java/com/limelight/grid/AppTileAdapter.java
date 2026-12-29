@@ -29,9 +29,9 @@ import java.util.Set;
  * the app the PC is streaming, hidden apps dimmed or left out. The selected card scales up with a white ring.
  */
 public final class AppTileAdapter extends BaseAdapter {
-    /** Box art the host serves is 600x800; the tile is 144 dp wide */
+    /** Box art the host serves is 600x800; the tile is 148 dp wide */
     private static final int ART_WIDTH_PX = 300;
-    private static final int TILE_WIDTH_DP = 144;
+    private static final int TILE_WIDTH_DP = 148;
     private static final float SELECTED_SCALE = 1.045f;
 
     public static final class Entry {
@@ -193,11 +193,13 @@ public final class AppTileAdapter extends BaseAdapter {
         return convertView;
     }
 
-    /** The white ring and the slight zoom of the card under the cursor */
+    /** The cyan ring, slight zoom, and subtle elevation lift of the card under the cursor */
     public static void setSelected(View tile, boolean selected, boolean animate) {
         View card = tile.findViewById(R.id.tileCard);
         if (card != null) {
             card.setActivated(selected);
+            float density = tile.getResources().getDisplayMetrics().density;
+            card.setElevation((selected ? 10f : 2f) * density);
         }
         float scale = selected ? SELECTED_SCALE : 1f;
         if (animate) {
