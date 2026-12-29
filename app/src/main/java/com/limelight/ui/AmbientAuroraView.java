@@ -14,22 +14,22 @@ import android.view.animation.LinearInterpolator;
 import com.limelight.utils.CoverColorExtractor;
 
 /**
- * Lightweight ambient aurora backdrop matching GameSplash.exe on VM 206.
+ * Lightweight Nightjar-balanced ambient aurora backdrop complementing the velvety color-bleed cover.
  * Pre-allocates all gradients in onSizeChanged() so onDraw() performs zero allocations.
  * Hard-stopped via stopAmbient() in Activity onPause()/onStop() for zero streaming overhead.
  */
 public final class AmbientAuroraView extends View {
-    private static final int DURATION_MS = 18000;
+    private static final int DURATION_MS = 20000;
     private static final float TWO_PI = (float) (Math.PI * 2.0);
 
-    private final Paint paintCyan = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint paintIndigo = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint paintSky = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint paintPrimary = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint paintSecondary = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint paintTertiary = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private int accentColor = CoverColorExtractor.DEFAULT_ACCENT;
-    private float radiusCyan;
-    private float radiusIndigo;
-    private float radiusSky;
+    private float radiusPrimary;
+    private float radiusSecondary;
+    private float radiusTertiary;
     private float phase = 0.15f;
     private ValueAnimator animator;
 
@@ -55,18 +55,18 @@ public final class AmbientAuroraView extends View {
     }
 
     private void rebuildShaders() {
-        if (radiusCyan <= 0f) {
+        if (radiusPrimary <= 0f) {
             return;
         }
         int primaryRGB = accentColor & 0x00FFFFFF;
-        int shiftedRGB = CoverColorExtractor.shiftHue(accentColor, 42f, 0.85f) & 0x00FFFFFF;
-        int skyRGB = CoverColorExtractor.shiftHue(accentColor, -24f, 0.90f) & 0x00FFFFFF;
-        paintCyan.setShader(new RadialGradient(0f, 0f, radiusCyan,
-                0x3A000000 | primaryRGB, primaryRGB, Shader.TileMode.CLAMP));
-        paintIndigo.setShader(new RadialGradient(0f, 0f, radiusIndigo,
-                0x2E000000 | shiftedRGB, shiftedRGB, Shader.TileMode.CLAMP));
-        paintSky.setShader(new RadialGradient(0f, 0f, radiusSky,
-                0x24000000 | skyRGB, skyRGB, Shader.TileMode.CLAMP));
+        int shiftedRGB = CoverColorExtractor.shiftHue(accentColor, 38f, 0.85f) & 0x00FFFFFF;
+        int warmRGB = CoverColorExtractor.shiftHue(accentColor, -26f, 0.90f) & 0x00FFFFFF;
+        paintPrimary.setShader(new RadialGradient(0f, 0f, radiusPrimary,
+                0x34000000 | primaryRGB, primaryRGB, Shader.TileMode.CLAMP));
+        paintSecondary.setShader(new RadialGradient(0f, 0f, radiusSecondary,
+                0x22000000 | shiftedRGB, shiftedRGB, Shader.TileMode.CLAMP));
+        paintTertiary.setShader(new RadialGradient(0f, 0f, radiusTertiary,
+                0x16000000 | warmRGB, warmRGB, Shader.TileMode.CLAMP));
     }
 
     @Override
@@ -76,9 +76,9 @@ public final class AmbientAuroraView extends View {
             return;
         }
         float maxDim = Math.max(w, h);
-        radiusCyan = maxDim * 0.44f;
-        radiusIndigo = maxDim * 0.48f;
-        radiusSky = maxDim * 0.38f;
+        radiusPrimary = maxDim * 0.48f;
+        radiusSecondary = maxDim * 0.44f;
+        radiusTertiary = maxDim * 0.40f;
         rebuildShaders();
     }
 
@@ -127,25 +127,25 @@ public final class AmbientAuroraView extends View {
         }
         float t = phase * TWO_PI;
 
-        float cx1 = w * (0.22f + 0.08f * (float) Math.sin(t));
-        float cy1 = h * (0.24f + 0.07f * (float) Math.cos(t * 0.8f));
+        float cx1 = w * (0.74f + 0.08f * (float) Math.sin(t));
+        float cy1 = h * (0.20f + 0.06f * (float) Math.cos(t * 0.8f));
         canvas.save();
         canvas.translate(cx1, cy1);
-        canvas.drawCircle(0f, 0f, radiusCyan, paintCyan);
+        canvas.drawCircle(0f, 0f, radiusPrimary, paintPrimary);
         canvas.restore();
 
-        float cx2 = w * (0.78f + 0.09f * (float) Math.cos(t * 0.9f + 1.2f));
-        float cy2 = h * (0.30f + 0.08f * (float) Math.sin(t * 0.7f + 0.5f));
+        float cx2 = w * (0.38f + 0.09f * (float) Math.cos(t * 0.9f + 1.2f));
+        float cy2 = h * (0.26f + 0.07f * (float) Math.sin(t * 0.7f + 0.5f));
         canvas.save();
         canvas.translate(cx2, cy2);
-        canvas.drawCircle(0f, 0f, radiusIndigo, paintIndigo);
+        canvas.drawCircle(0f, 0f, radiusSecondary, paintSecondary);
         canvas.restore();
 
-        float cx3 = w * (0.52f + 0.10f * (float) Math.sin(t * 0.6f + 2.4f));
-        float cy3 = h * (0.86f + 0.06f * (float) Math.cos(t * 1.1f));
+        float cx3 = w * (0.58f + 0.08f * (float) Math.sin(t * 0.6f + 2.4f));
+        float cy3 = h * (0.55f + 0.06f * (float) Math.cos(t * 1.1f));
         canvas.save();
         canvas.translate(cx3, cy3);
-        canvas.drawCircle(0f, 0f, radiusSky, paintSky);
+        canvas.drawCircle(0f, 0f, radiusTertiary, paintTertiary);
         canvas.restore();
     }
 }

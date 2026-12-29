@@ -3,21 +3,21 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#070B14"
+    android:background="#0B0C10"
     android:clipChildren="true"
     android:clipToPadding="true">
 
-    <!-- Layer 1: GPU-blurred fanart of the focused game -->
+    <!-- Layer 1: Velvety Nightjar color-bleed backdrop of the focused game -->
     <ImageView
         android:id="@+id/ambientBackdrop"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:alpha="0.62"
+        android:alpha="0.72"
         android:contentDescription="@null"
         android:focusable="false"
         android:scaleType="centerCrop"
-        android:scaleX="1.08"
-        android:scaleY="1.08" />
+        android:scaleX="1.12"
+        android:scaleY="1.12" />
 
     <!-- Required non-null TextView for CachedAppAssetLoader -->
     <TextView

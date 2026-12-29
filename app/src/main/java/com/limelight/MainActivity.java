@@ -161,6 +161,7 @@ public class MainActivity extends Activity {
     private int selectedCarouselIndex;
     private final ArrayList<Integer> carouselAppIds = new ArrayList<>();
     private final java.util.HashMap<Integer, Integer> accentCache = new java.util.HashMap<>();
+    private final java.util.HashMap<Integer, Bitmap> backdropCache = new java.util.HashMap<>();
     private int currentAccentColor = CoverColorExtractor.DEFAULT_ACCENT;
     private final Handler accentHandler = new Handler(Looper.getMainLooper());
     private AppUpdater.ReleaseInfo availableUpdate;
@@ -454,6 +455,12 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         super.onDestroy();
         stopAmbientAnimations();
+        for (Bitmap b : backdropCache.values()) {
+            if (b != null && !b.isRecycled()) {
+                b.recycle();
+            }
+        }
+        backdropCache.clear();
         SpinnerDialog.closeDialogs(this);
         Dialog.closeDialogs(this);
         if (managerBinder != null) {
@@ -915,8 +922,8 @@ public class MainActivity extends Activity {
 
     private void applyBackdropBlur() {
         if (ambientBackdrop != null) {
-            float radius = carouselMode ? 7f : 10f;
-            ambientBackdrop.setRenderEffect(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP));
+            // Nightjar-style velvety backdrop is pre-blurred to 48x64 in CoverColorExtractor.createAmbientBackdrop()
+            ambientBackdrop.setRenderEffect(null);
         }
     }
 
@@ -1374,34 +1381,52 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void updateAccentForEntry(AppTileAdapter.Entry entry, boolean allowRetry) {
+    private void updateAccentForEntry(AppTileAdapter.Entry entry, int retriesLeft) {
         accentHandler.removeCallbacksAndMessages(null);
         if (entry == null || appAdapter == null) {
             applyAccentColor(CoverColorExtractor.DEFAULT_ACCENT);
             return;
         }
         final int appId = entry.app.getAppId();
-        Integer cached = accentCache.get(appId);
-        if (cached != null) {
-            applyAccentColor(cached);
+        Integer cachedAccent = accentCache.get(appId);
+        Bitmap cachedBackdrop = backdropCache.get(appId);
+        if (cachedAccent != null && cachedBackdrop != null && !cachedBackdrop.isRecycled()) {
+            applyAccentColor(cachedAccent);
+            crossFadeBackdrop(cachedBackdrop);
             return;
         }
         Bitmap bmp = appAdapter.getCachedPosterBitmap(entry.app);
         if (bmp != null) {
-            int color = CoverColorExtractor.extractAccent(bmp);
+            int color = cachedAccent != null ? cachedAccent : CoverColorExtractor.extractAccent(bmp);
             accentCache.put(appId, color);
             applyAccentColor(color);
+
+            Bitmap ambient = CoverColorExtractor.createAmbientBackdrop(bmp);
+            if (ambient != null) {
+                backdropCache.put(appId, ambient);
+                crossFadeBackdrop(ambient);
+            }
         }
         else {
-            applyAccentColor(CoverColorExtractor.DEFAULT_ACCENT);
-            if (allowRetry) {
+            applyAccentColor(cachedAccent != null ? cachedAccent : CoverColorExtractor.DEFAULT_ACCENT);
+            if (retriesLeft > 0) {
                 accentHandler.postDelayed(() -> {
                     if (!isFinishing() && !isDestroyed() && focusedAppId == appId) {
-                        updateAccentForEntry(entry, false);
+                        updateAccentForEntry(entry, retriesLeft - 1);
                     }
                 }, 350);
             }
         }
+    }
+
+    private void crossFadeBackdrop(Bitmap ambient) {
+        if (ambientBackdrop == null || ambient == null || ambient.isRecycled()) {
+            return;
+        }
+        ambientBackdrop.animate().cancel();
+        ambientBackdrop.setAlpha(0.25f);
+        ambientBackdrop.setImageBitmap(ambient);
+        ambientBackdrop.animate().alpha(0.72f).setDuration(280).start();
     }
 
     private void updateShowcase() {
@@ -1493,13 +1518,7 @@ public class MainActivity extends Activity {
 
         if (focusedAppId != entry.app.getAppId()) {
             focusedAppId = entry.app.getAppId();
-            updateAccentForEntry(entry, true);
-            if (ambientBackdrop != null) {
-                ambientBackdrop.animate().cancel();
-                ambientBackdrop.setAlpha(0.30f);
-                appAdapter.loadPosterInto(entry.app, ambientBackdrop, ambientBackdropFallback);
-                ambientBackdrop.animate().alpha(0.62f).setDuration(240).start();
-            }
+            updateAccentForEntry(entry, 2);
             TextView titleView = carouselMode ? carouselGameTitle : focusedGameTitle;
             if (titleView != null) {
                 titleView.animate().cancel();
