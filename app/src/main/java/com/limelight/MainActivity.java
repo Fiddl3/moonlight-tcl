@@ -321,7 +321,7 @@ public class MainActivity extends Activity {
             appTitle.setText(brand);
         }
         if (ambientBackdrop != null) {
-            ambientBackdrop.setRenderEffect(RenderEffect.createBlurEffect(26f, 26f, Shader.TileMode.CLAMP));
+            ambientBackdrop.setRenderEffect(RenderEffect.createBlurEffect(10f, 10f, Shader.TileMode.CLAMP));
         }
 
         findViewById(R.id.settingsButton).setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
@@ -1182,9 +1182,9 @@ public class MainActivity extends Activity {
             focusedAppId = entry.app.getAppId();
             if (ambientBackdrop != null) {
                 ambientBackdrop.animate().cancel();
-                ambientBackdrop.setAlpha(0.22f);
+                ambientBackdrop.setAlpha(0.28f);
                 appAdapter.loadPosterInto(entry.app, ambientBackdrop, ambientBackdropFallback);
-                ambientBackdrop.animate().alpha(0.48f).setDuration(260).start();
+                ambientBackdrop.animate().alpha(0.58f).setDuration(240).start();
             }
             if (focusedGameTitle != null) {
                 focusedGameTitle.animate().cancel();

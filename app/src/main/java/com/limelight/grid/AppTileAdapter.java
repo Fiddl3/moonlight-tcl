@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.BaseAdapter;
 import android.widget.ImageView;
 import android.widget.TextView;
@@ -29,10 +30,12 @@ import java.util.Set;
  * the app the PC is streaming, hidden apps dimmed or left out. The selected card scales up with a white ring.
  */
 public final class AppTileAdapter extends BaseAdapter {
-    /** Box art the host serves is 600x800; the tile is 148 dp wide */
+    /** Box art the host serves is 600x800; the tile is 150 dp wide */
     private static final int ART_WIDTH_PX = 300;
-    private static final int TILE_WIDTH_DP = 148;
-    private static final float SELECTED_SCALE = 1.045f;
+    private static final int TILE_WIDTH_DP = 150;
+    private static final float SELECTED_SCALE = 1.055f;
+    private static final float UNFOCUSED_ALPHA = 0.86f;
+    private static final DecelerateInterpolator FOCUS_INTERPOLATOR = new DecelerateInterpolator(2f);
 
     public static final class Entry {
         public final NvApp app;
@@ -186,29 +189,50 @@ public final class AppTileAdapter extends BaseAdapter {
         loader.populateImageView(entry.app, image, name);
 
         convertView.findViewById(R.id.runningBadge).setVisibility(entry.running ? View.VISIBLE : View.GONE);
-        convertView.setAlpha(entry.hidden ? 0.4f : 1f);
+        convertView.setTag(R.id.tileCard, entry.hidden);
 
         boolean selected = highlight != null && highlight.isHighlighted(position);
         setSelected(convertView, selected, false);
         return convertView;
     }
 
-    /** The cyan ring, slight zoom, and subtle elevation lift of the card under the cursor */
+    /** Multi-layer cyan focus glow, GPU-colored shadow, bottom accent bar, zoom, and subtle unfocused dim */
     public static void setSelected(View tile, boolean selected, boolean animate) {
         View card = tile.findViewById(R.id.tileCard);
+        View accentBar = tile.findViewById(R.id.focusAccentBar);
+        boolean hidden = Boolean.TRUE.equals(tile.getTag(R.id.tileCard));
+        float targetAlpha = hidden ? 0.40f : (selected ? 1f : UNFOCUSED_ALPHA);
+        float scale = selected ? SELECTED_SCALE : 1f;
+        float barAlpha = selected ? 1f : 0f;
+
         if (card != null) {
             card.setActivated(selected);
             float density = tile.getResources().getDisplayMetrics().density;
-            card.setElevation((selected ? 10f : 2f) * density);
+            card.setOutlineSpotShadowColor(selected ? 0xFF38BDF8 : 0xFF000000);
+            card.setOutlineAmbientShadowColor(selected ? 0x9938BDF8 : 0x66000000);
+            card.setElevation((selected ? 14f : 2f) * density);
         }
-        float scale = selected ? SELECTED_SCALE : 1f;
         if (animate) {
-            tile.animate().scaleX(scale).scaleY(scale).setDuration(120).start();
+            tile.animate()
+                    .scaleX(scale)
+                    .scaleY(scale)
+                    .alpha(targetAlpha)
+                    .setDuration(140)
+                    .setInterpolator(FOCUS_INTERPOLATOR)
+                    .start();
+            if (accentBar != null) {
+                accentBar.animate().alpha(barAlpha).setDuration(140).start();
+            }
         }
         else {
             tile.animate().cancel();
             tile.setScaleX(scale);
             tile.setScaleY(scale);
+            tile.setAlpha(targetAlpha);
+            if (accentBar != null) {
+                accentBar.animate().cancel();
+                accentBar.setAlpha(barAlpha);
+            }
         }
     }
 }

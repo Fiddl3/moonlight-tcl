@@ -1,14 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Foreground of the poster card: crisp cyan ring while selected in the grid -->
+<!-- Multi-layer premium focus frame: outer cyan halo, sharp luminous border, subtle top glass sheen -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:enterFadeDuration="120"
-    android:exitFadeDuration="160">
+    android:enterFadeDuration="130"
+    android:exitFadeDuration="170">
     <item android:state_activated="true">
-        <shape android:shape="rectangle">
-            <corners android:radius="14dp" />
-            <solid android:color="@android:color/transparent" />
-            <stroke android:width="2.5dp" android:color="#FF38BDF8" />
-        </shape>
+        <layer-list>
+            <item>
+                <shape android:shape="rectangle">
+                    <corners android:radius="15dp" />
+                    <solid android:color="@android:color/transparent" />
+                    <stroke android:width="5dp" android:color="#4538BDF8" />
+                </shape>
+            </item>
+            <item android:left="2dp" android:top="2dp" android:right="2dp" android:bottom="2dp">
+                <shape android:shape="rectangle">
+                    <corners android:radius="14dp" />
+                    <gradient
+                        android:angle="270"
+                        android:startColor="#26FFFFFF"
+                        android:centerColor="#00FFFFFF"
+                        android:endColor="#00FFFFFF" />
+                </shape>
+            </item>
+            <item android:left="2dp" android:top="2dp" android:right="2dp" android:bottom="2dp">
+                <shape android:shape="rectangle">
+                    <corners android:radius="14dp" />
+                    <solid android:color="@android:color/transparent" />
+                    <stroke android:width="2.5dp" android:color="#FF38BDF8" />
+                </shape>
+            </item>
+        </layer-list>
     </item>
     <item android:drawable="@android:color/transparent" />
 </selector>
