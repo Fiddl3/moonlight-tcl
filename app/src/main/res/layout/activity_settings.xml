@@ -1,15 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Settings (SettingsActivity): categories on the left, the rows of the chosen category on the right -->
+<!-- Settings (SettingsActivity): categories on the left, subtle cyan hairline divider, rows on the right -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:clipChildren="true"
+    android:clipToPadding="true"
     android:orientation="horizontal"
-    android:paddingStart="24dp"
-    android:paddingEnd="24dp"
-    android:paddingTop="8dp">
+    android:paddingStart="28dp"
+    android:paddingTop="14dp"
+    android:paddingEnd="28dp">
 
     <LinearLayout
-        android:layout_width="300dp"
+        android:layout_width="290dp"
         android:layout_height="match_parent"
         android:orientation="vertical">
 
@@ -17,7 +19,7 @@
             android:id="@+id/settingsTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="16dp"
+            android:layout_marginStart="14dp"
             android:layout_marginBottom="14dp"
             android:ellipsize="end"
             android:maxLines="2"
@@ -30,8 +32,9 @@
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
+            android:clipToPadding="true"
             android:divider="@null"
-            android:dividerHeight="2dp"
+            android:dividerHeight="3dp"
             android:listSelector="@android:color/transparent"
             android:nextFocusRight="@+id/itemList"
             android:scrollbars="none" />
@@ -75,19 +78,27 @@
         </LinearLayout>
     </LinearLayout>
 
+    <View
+        android:layout_width="1dp"
+        android:layout_height="match_parent"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="10dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="16dp"
+        android:background="#1A38BDF8" />
+
     <com.limelight.ui.PaneListView
         android:id="@+id/itemList"
         android:layout_width="0dp"
         android:layout_height="match_parent"
-        android:layout_marginStart="24dp"
         android:layout_weight="1"
-        android:clipToPadding="false"
+        android:clipToPadding="true"
         android:divider="@null"
-        android:dividerHeight="2dp"
-        android:fadingEdgeLength="56dp"
+        android:dividerHeight="3dp"
+        android:fadingEdgeLength="44dp"
         android:listSelector="@android:color/transparent"
         android:nextFocusLeft="@id/categoryList"
-        android:paddingTop="48dp"
+        android:paddingTop="44dp"
         android:paddingBottom="24dp"
         android:requiresFadingEdge="vertical"
         android:scrollbars="none" />

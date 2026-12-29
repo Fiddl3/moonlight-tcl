@@ -29,10 +29,10 @@ import java.util.Set;
  * the app the PC is streaming, hidden apps dimmed or left out. The selected card scales up with a white ring.
  */
 public final class AppTileAdapter extends BaseAdapter {
-    /** Box art the host serves is 600x800; the tile is 160 dp wide */
+    /** Box art the host serves is 600x800; the tile is 144 dp wide */
     private static final int ART_WIDTH_PX = 300;
-    private static final int TILE_WIDTH_DP = 160;
-    private static final float SELECTED_SCALE = 1.07f;
+    private static final int TILE_WIDTH_DP = 144;
+    private static final float SELECTED_SCALE = 1.045f;
 
     public static final class Entry {
         public final NvApp app;
@@ -153,6 +153,11 @@ public final class AppTileAdapter extends BaseAdapter {
         loader.cancelForegroundLoads();
         loader.cancelBackgroundLoads();
         loader.freeCacheMemory();
+    }
+
+    /** Populates a hero poster or ambient backdrop using the same cached loader. */
+    public void loadPosterInto(NvApp app, ImageView imageView, TextView fallbackText) {
+        loader.populateImageView(app, imageView, fallbackText);
     }
 
     @Override

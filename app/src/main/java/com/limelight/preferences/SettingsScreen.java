@@ -246,6 +246,7 @@ public final class SettingsScreen {
         ));
 
         categories.add(new Category(R.string.settings_cat_about).add(
+                notInProfiles(action("option_check_update", R.string.title_check_update, R.string.summary_check_update, null)),
                 notInProfiles(link("option_software_release", R.string.title_software_update, R.string.summary_software_update,
                         "https://github.com/Fiddl3/moonlight-tcl/releases", null)),
                 notInProfiles(link("option_follow_update", R.string.title_follow_update, R.string.summary_follow_update,

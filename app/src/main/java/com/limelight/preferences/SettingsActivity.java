@@ -40,6 +40,7 @@ import com.limelight.ui.PanelMenu;
 import com.limelight.ui.SliderTrackView;
 import com.limelight.ui.ToggleView;
 import com.limelight.shell.PadReconnectStarter;
+import com.limelight.utils.AppUpdater;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.HelpLauncher;
 import com.limelight.utils.UiHelper;
@@ -275,6 +276,10 @@ public class SettingsActivity extends Activity {
         SettingsScreen.Item debug = find("pref_debug_info");
         if (debug != null) {
             debug.action = () -> startActivity(new Intent(this, DebugInfoActivity.class));
+        }
+        SettingsScreen.Item checkUpdate = find("option_check_update");
+        if (checkUpdate != null) {
+            checkUpdate.action = () -> AppUpdater.checkInteractive(this);
         }
 
         categoryIndex = Math.min(categoryIndex, categories.size() - 1);

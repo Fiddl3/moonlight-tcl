@@ -1,29 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One PC in the header row: status dot or lock, then the name -->
+<!-- One PC in the top bar: status dot or lock, then the name (36dp pill height matches all top bar controls) -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="wrap_content"
-    android:layout_height="40dp"
-    android:layout_marginEnd="10dp"
+    android:layout_height="36dp"
+    android:layout_marginEnd="8dp"
     android:background="@drawable/main_chip_bg"
     android:clickable="true"
     android:focusable="true"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingStart="14dp"
-    android:paddingEnd="18dp">
+    android:paddingStart="12dp"
+    android:paddingEnd="15dp">
 
     <View
         android:id="@+id/chipDot"
-        android:layout_width="10dp"
-        android:layout_height="10dp"
-        android:layout_marginEnd="10dp"
+        android:layout_width="9dp"
+        android:layout_height="9dp"
+        android:layout_marginEnd="8dp"
         android:background="@drawable/main_dot" />
 
     <ImageView
         android:id="@+id/chipIcon"
-        android:layout_width="16dp"
-        android:layout_height="16dp"
-        android:layout_marginEnd="8dp"
+        android:layout_width="15dp"
+        android:layout_height="15dp"
+        android:layout_marginEnd="7dp"
         android:contentDescription="@null"
         android:duplicateParentState="true"
         android:tint="@color/main_chip_text"
@@ -34,9 +34,9 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:duplicateParentState="true"
-        android:maxWidth="260dp"
-        android:singleLine="true"
         android:ellipsize="end"
+        android:maxWidth="220dp"
+        android:singleLine="true"
         android:textColor="@color/main_chip_text"
-        android:textSize="16sp" />
+        android:textSize="14sp" />
 </LinearLayout>

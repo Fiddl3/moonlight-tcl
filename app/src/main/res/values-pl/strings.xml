@@ -422,4 +422,32 @@
     <string name="help_auth_username">Nazwa użytkownika</string>
     <string name="help_auth_password">Hasło</string>
     <string name="help_auth_title">Zaloguj się do %1$s</string>
+
+    <string name="main_library_title">Biblioteka</string>
+    <string name="main_library_count">%1$d pozycji</string>
+    <string name="hero_status_running">Uruchomiona teraz</string>
+    <string name="hero_status_ready">Gotowa do gry</string>
+    <string name="hero_running_other">W tle: %1$s</string>
+    <string name="hero_hints_ready">OK Uruchom  •  MENU / Y Opcje  •  ▲ Serwery</string>
+    <string name="hero_hints_running">OK Wznów  •  MENU / Y Zamknij lub opcje  •  ▲ Serwery</string>
+    <string name="hero_hints_other_running">OK Zamknij i uruchom  •  MENU / Y Opcje  •  ▲ Serwery</string>
+
+    <string name="title_check_update">Sprawdź aktualizacje</string>
+    <string name="summary_check_update">Sprawdź GitHub Releases i zainstaluj najnowszy podpisany APK</string>
+    <string name="update_button_label">Aktualizacja</string>
+    <string name="update_checking">Sprawdzanie aktualizacji…</string>
+    <string name="update_up_to_date">Masz już najnowszą wersję (%1$s).</string>
+    <string name="update_check_failed">Nie udało się sprawdzić aktualizacji: %1$s</string>
+    <string name="update_available_title">Dostępna aktualizacja: %1$s</string>
+    <string name="update_available_body">Zainstalowana: %1$s\nNowa wersja: %2$s\n\n%3$s</string>
+    <string name="update_download_install">Pobierz i zainstaluj</string>
+    <string name="update_later">Później</string>
+    <string name="update_downloading_title">Pobieranie %1$s</string>
+    <string name="update_downloading_progress">%1$d%%  (%2$.1f / %3$.1f MB)</string>
+    <string name="update_verifying">Weryfikacja sumy SHA-256…</string>
+    <string name="update_verify_failed">Niezgodna suma kontrolna — usunięto pobrany plik.</string>
+    <string name="update_download_failed">Nie udało się pobrać aktualizacji: %1$s</string>
+    <string name="update_permission_title">Wymagane uprawnienie instalacji</string>
+    <string name="update_permission_message">Zezwól raz aplikacji Moonlight TCL na instalowanie z nieznanych źródeł, aby aktualizacje instalowały się bezpośrednio na TV.</string>
+    <string name="update_open_settings">Otwórz ustawienia</string>
 </resources>
