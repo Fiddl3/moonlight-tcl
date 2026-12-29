@@ -13,9 +13,9 @@ import android.graphics.Color;
 public final class CoverColorExtractor {
     public static final int DEFAULT_ACCENT = 0xFF38BDF8;
     private static final int BUCKETS = 12;
-    private static final int AMBIENT_W = 48;
-    private static final int AMBIENT_H = 64;
-    private static final int BLUR_RADIUS = 7;
+    private static final int AMBIENT_W = 120;
+    private static final int AMBIENT_H = 160;
+    private static final int BLUR_RADIUS = 4;
 
     private CoverColorExtractor() {
     }
@@ -62,7 +62,7 @@ public final class CoverColorExtractor {
             int[] temp = new int[AMBIENT_W * AMBIENT_H];
             mutable.getPixels(pixels, 0, AMBIENT_W, 0, 0, AMBIENT_W, AMBIENT_H);
 
-            for (int pass = 0; pass < 3; pass++) {
+            for (int pass = 0; pass < 2; pass++) {
                 boxBlurHorizontal(pixels, temp, AMBIENT_W, AMBIENT_H, BLUR_RADIUS);
                 boxBlurVertical(temp, pixels, AMBIENT_W, AMBIENT_H, BLUR_RADIUS);
             }
@@ -71,8 +71,8 @@ public final class CoverColorExtractor {
             for (int i = 0; i < pixels.length; i++) {
                 int c = pixels[i];
                 Color.RGBToHSV(Color.red(c), Color.green(c), Color.blue(c), hsv);
-                hsv[1] = clamp(hsv[1] * 1.20f, 0f, 0.92f);
-                hsv[2] = clamp(hsv[2] * 0.92f, 0.14f, 0.86f);
+                hsv[1] = clamp(hsv[1] * 1.12f, 0f, 0.90f);
+                hsv[2] = clamp(hsv[2] * 0.88f, 0.10f, 0.86f);
                 pixels[i] = Color.HSVToColor(0xFF, hsv);
             }
 
