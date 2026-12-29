@@ -1,20 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One app in the grid: box art in a rounded card (3:4), 9dp padding absorbs 1.055x zoom & cyan shadow cleanly -->
+<!-- One app in the grid: box art card inset by 7dp + sibling FocusBorderView drawn cleanly outside clipToOutline -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="150dp"
     android:layout_height="210dp"
     android:clipChildren="false"
-    android:clipToPadding="false"
-    android:padding="9dp">
+    android:clipToPadding="false">
 
     <FrameLayout
         android:id="@+id/tileCard"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:layout_margin="7dp"
         android:background="@drawable/main_tile_bg"
         android:clipToOutline="true"
-        android:elevation="2dp"
-        android:foreground="@drawable/main_tile_ring">
+        android:elevation="2dp">
 
         <ImageView
             android:id="@+id/grid_image"
@@ -31,14 +30,6 @@
             android:padding="12dp"
             android:textColor="#FFF1F5F9"
             android:textSize="15sp" />
-
-        <View
-            android:id="@+id/focusAccentBar"
-            android:layout_width="match_parent"
-            android:layout_height="3dp"
-            android:layout_gravity="bottom"
-            android:alpha="0"
-            android:background="@drawable/tile_focus_glow_bar" />
 
         <LinearLayout
             android:id="@+id/runningBadge"
@@ -70,4 +61,12 @@
                 android:textStyle="bold" />
         </LinearLayout>
     </FrameLayout>
+
+    <com.limelight.ui.FocusBorderView
+        android:id="@+id/focusBorder"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:elevation="13dp"
+        android:focusable="false"
+        android:visibility="gone" />
 </FrameLayout>

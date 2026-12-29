@@ -18,6 +18,7 @@ import com.limelight.grid.assets.MemoryAssetLoader;
 import com.limelight.grid.assets.NetworkAssetLoader;
 import com.limelight.nvstream.http.ComputerDetails;
 import com.limelight.nvstream.http.NvApp;
+import com.limelight.ui.FocusBorderView;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -33,8 +34,8 @@ public final class AppTileAdapter extends BaseAdapter {
     /** Box art the host serves is 600x800; the tile is 150 dp wide */
     private static final int ART_WIDTH_PX = 300;
     private static final int TILE_WIDTH_DP = 150;
-    private static final float SELECTED_SCALE = 1.055f;
-    private static final float UNFOCUSED_ALPHA = 0.86f;
+    private static final float SELECTED_SCALE = 1.05f;
+    private static final float UNFOCUSED_ALPHA = 0.88f;
     private static final DecelerateInterpolator FOCUS_INTERPOLATOR = new DecelerateInterpolator(2f);
 
     public static final class Entry {
@@ -196,21 +197,23 @@ public final class AppTileAdapter extends BaseAdapter {
         return convertView;
     }
 
-    /** Multi-layer cyan focus glow, GPU-colored shadow, bottom accent bar, zoom, and subtle unfocused dim */
+    /** Animated concentric gradient border (outside clipToOutline), GPU-colored shadow, zoom & subtle dim */
     public static void setSelected(View tile, boolean selected, boolean animate) {
         View card = tile.findViewById(R.id.tileCard);
-        View accentBar = tile.findViewById(R.id.focusAccentBar);
+        FocusBorderView border = tile.findViewById(R.id.focusBorder);
         boolean hidden = Boolean.TRUE.equals(tile.getTag(R.id.tileCard));
         float targetAlpha = hidden ? 0.40f : (selected ? 1f : UNFOCUSED_ALPHA);
         float scale = selected ? SELECTED_SCALE : 1f;
-        float barAlpha = selected ? 1f : 0f;
 
         if (card != null) {
             card.setActivated(selected);
             float density = tile.getResources().getDisplayMetrics().density;
-            card.setOutlineSpotShadowColor(selected ? 0xFF38BDF8 : 0xFF000000);
-            card.setOutlineAmbientShadowColor(selected ? 0x9938BDF8 : 0x66000000);
-            card.setElevation((selected ? 14f : 2f) * density);
+            card.setOutlineSpotShadowColor(selected ? 0xCC38BDF8 : 0xFF000000);
+            card.setOutlineAmbientShadowColor(selected ? 0x6638BDF8 : 0x66000000);
+            card.setElevation((selected ? 12f : 2f) * density);
+        }
+        if (border != null) {
+            border.setActive(selected, animate);
         }
         if (animate) {
             tile.animate()
@@ -220,19 +223,12 @@ public final class AppTileAdapter extends BaseAdapter {
                     .setDuration(140)
                     .setInterpolator(FOCUS_INTERPOLATOR)
                     .start();
-            if (accentBar != null) {
-                accentBar.animate().alpha(barAlpha).setDuration(140).start();
-            }
         }
         else {
             tile.animate().cancel();
             tile.setScaleX(scale);
             tile.setScaleY(scale);
             tile.setAlpha(targetAlpha);
-            if (accentBar != null) {
-                accentBar.animate().cancel();
-                accentBar.setAlpha(barAlpha);
-            }
         }
     }
 }
