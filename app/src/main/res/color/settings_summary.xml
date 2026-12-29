@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Row explanation: a little brighter under the cursor -->
+<!-- Row explanation: brighter under the cursor -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:state_selected="true" android:color="#FFD0D0D4" />
-    <item android:color="#FFA9A9AE" />
+    <item android:state_selected="true" android:color="#FFCBD5E1" />
+    <item android:color="#FF94A3B8" />
 </selector>

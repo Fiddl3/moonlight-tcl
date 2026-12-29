@@ -75,11 +75,11 @@ public final class SliderTrackView extends View {
         boolean rtl = getLayoutDirection() == LAYOUT_DIRECTION_RTL;
         float x = rtl ? right - (right - left) * fraction : left + (right - left) * fraction;
 
-        paint.setColor(lit ? 0x66FFFFFF : 0xFF4A4A50);
+        paint.setColor(lit ? 0x4D38BDF8 : 0xFF28354E);
         rect.set(left, cy - track, right, cy + track);
         canvas.drawRoundRect(rect, track, track, paint);
 
-        paint.setColor(lit ? 0xFFFFFFFF : 0xFFD6D6DA);
+        paint.setColor(lit ? 0xFF38BDF8 : 0xFF94A3B8);
         if (rtl) {
             rect.set(x, cy - track, right, cy + track);
         }

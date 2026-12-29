@@ -11,9 +11,9 @@ import android.view.animation.DecelerateInterpolator;
 
 /** An on/off switch for a settings row: the thumb slides and the track tints over 200 ms. Not focusable, the row is. */
 public final class ToggleView extends View {
-    private static final int TRACK_OFF = 0xFF5C5C63;
-    private static final int TRACK_ON = 0xFF4C8DFF;
-    private static final int THUMB_OFF = 0xFFD0D0D4;
+    private static final int TRACK_OFF = 0xFF28354E;
+    private static final int TRACK_ON = 0xFF38BDF8;
+    private static final int THUMB_OFF = 0xFFCBD5E1;
     private static final int THUMB_ON = 0xFFFFFFFF;
     private static final int DURATION_MS = 200;
 

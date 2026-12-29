@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Round icon buttons in the header: black glyph on the white focused disc, light grey otherwise -->
+<!-- Round icon buttons in the header: midnight navy glyph on focused cyan disc, light slate otherwise -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:state_focused="true" android:color="#FF111111" />
-    <item android:color="#FFE0E0E3" />
+    <item android:state_focused="true" android:color="#FF0B0F19" />
+    <item android:color="#FFE2E8F0" />
 </selector>

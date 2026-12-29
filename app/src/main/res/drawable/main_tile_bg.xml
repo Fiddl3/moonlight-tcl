@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Poster card: rounded, clips the box art -->
+<!-- Poster card: rounded, midnight navy surface with subtle rim -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <corners android:radius="14dp" />
-    <solid android:color="#FF232326" />
+    <solid android:color="#FF131B2E" />
+    <stroke android:width="1dp" android:color="#1FFFFFFF" />
 </shape>
