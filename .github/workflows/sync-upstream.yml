@@ -96,6 +96,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
       WEBHOOK_URL: ${{ secrets.NOTIFY_WEBHOOK_URL }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       UPSTREAM_SHA: ${{ needs.sync.outputs.upstream_sha }}
