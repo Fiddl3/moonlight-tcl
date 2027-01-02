@@ -135,6 +135,25 @@
                 android:visibility="gone" />
 
             <TextView
+                android:id="@+id/mistrzPadaButton"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:layout_marginEnd="8dp"
+                android:background="@drawable/main_pill_bg"
+                android:contentDescription="@string/main_mistrz_pada"
+                android:drawableStart="@drawable/ic_gamepad_small"
+                android:drawablePadding="6dp"
+                android:drawableTint="@color/main_chip_text"
+                android:focusable="true"
+                android:gravity="center"
+                android:paddingStart="12dp"
+                android:paddingEnd="14dp"
+                android:singleLine="true"
+                android:text="@string/main_mistrz_pada"
+                android:textColor="@color/main_chip_text"
+                android:textSize="14sp" />
+
+            <TextView
                 android:id="@+id/profilesButton"
                 android:layout_width="wrap_content"
                 android:layout_height="36dp"

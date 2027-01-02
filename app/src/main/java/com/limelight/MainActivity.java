@@ -364,6 +364,10 @@ public class MainActivity extends Activity {
         findViewById(R.id.settingsButton).setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
         findViewById(R.id.addPcButton).setOnClickListener(v -> startActivity(new Intent(this, AddComputerManually.class)));
         findViewById(R.id.helpButton).setOnClickListener(v -> HelpLauncher.launchSetupGuide(this));
+        View mistrzPadaButton = findViewById(R.id.mistrzPadaButton);
+        if (mistrzPadaButton != null) {
+            mistrzPadaButton.setOnClickListener(v -> startActivity(new Intent(this, MistrzPadaActivity.class)));
+        }
         profilesButton.setOnClickListener(v -> startActivity(new Intent(this, ProfilesActivity.class)));
         updateButton.setOnClickListener(v -> AppUpdater.showUpdateDialog(this, availableUpdate));
 

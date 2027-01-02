@@ -28,3 +28,9 @@
 
 # Started by name with app_process as the shell user (see the class comment)
 -keep class com.limelight.shell.PadReconnectDaemon { public static void main(java.lang.String[]); }
+
+# Keep JS bridge methods for Mistrz Pada offline WebView
+-keepattributes *Annotation*
+-keepclassmembers class com.limelight.MistrzPadaActivity$NativePadBridge {
+    @android.webkit.JavascriptInterface <methods>;
+}

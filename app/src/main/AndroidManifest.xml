@@ -206,6 +206,14 @@
         <activity android:name=".DebugInfoActivity"
             android:launchMode="singleTask"/>
 
+        <activity
+            android:name=".MistrzPadaActivity"
+            android:exported="false"
+            android:hardwareAccelerated="true"
+            android:enableOnBackInvokedCallback="false"
+            android:theme="@style/MainTheme"
+            android:configChanges="mcc|mnc|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|screenSize|smallestScreenSize|layoutDirection" />
+
         <receiver android:name=".shell.PadReconnectStarter$BootReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

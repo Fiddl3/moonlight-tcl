@@ -1,0 +1,4033 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mistrz Pada — Gra edukacyjna</title>
+    <style>
+        /* =========================================================
+           STYLE GLOBALNE I RESET (100% OFFLINE, BEZ ZALEŻNOŚCI)
+        ========================================================= */
+        :root {
+            --bg-dark: #0d1130;
+            --glass-bg: rgba(17, 23, 58, 0.78);
+            --glass-border: rgba(148, 163, 255, 0.28);
+            --glass-hover: rgba(45, 58, 128, 0.88);
+            --text-main: #f8fafc;
+            --text-dim: #cbd5e1;
+            --accent-gold: #fde047;
+            --accent-green: #4ade80;
+            --accent-blue: #38bdf8;
+            --accent-pink: #f472b6;
+            --accent-red: #fb7185;
+            --radius-pill: 999px;
+            --radius-card: 18px;
+
+            /* Parametry responsywne (nadpisywane w body.tv-mode) */
+            --edge-pad: 10px;
+            --header-h: 46px;
+            --hint-fs: 12px;
+            --hud-w: 178px;
+        }
+
+        body.tv-mode {
+            --edge-pad: 18px;
+            --header-h: 54px;
+            --hint-fs: 15px;
+            --hud-w: 218px;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background: radial-gradient(circle at 50% 35%, #1d255c 0%, #0e1336 60%, #080b22 100%);
+            color: var(--text-main);
+            font-family: 'Segoe UI', 'Trebuchet MS', system-ui, -apple-system, sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+
+        /* Wyraźny focus ring dla pilota TV / klawiatury / pada */
+        :where(button, [tabindex]):focus-visible {
+            outline: 3px solid var(--accent-gold);
+            outline-offset: 3px;
+        }
+
+        /* Plansza Canvas zajmuje 100% ekranu pod UI */
+        #gameCanvas {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            display: block;
+            cursor: crosshair;
+            z-index: 1;
+        }
+
+        /* =========================================================
+           PŁYWAJĄCY HEADER (ADAPTACJA POD TV 10-FOOT UI)
+        ========================================================= */
+        #topHeader {
+            position: fixed;
+            top: var(--edge-pad);
+            left: var(--edge-pad);
+            right: var(--edge-pad);
+            height: var(--header-h);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 0 10px;
+            background: var(--glass-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius-pill);
+            box-shadow: 0 8px 28px rgba(0, 0, 0, 0.38);
+            z-index: 30;
+            transition: opacity 0.25s ease, transform 0.25s ease;
+        }
+
+        .header-group {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 0;
+        }
+
+        body.tv-mode .header-group {
+            gap: 8px;
+        }
+
+        /* Pigułka wyboru trybu */
+        .mode-switcher {
+            display: flex;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: var(--radius-pill);
+            padding: 2px;
+            height: calc(var(--header-h) - 12px);
+        }
+
+        .icon-btn {
+            appearance: none;
+            border: none;
+            background: rgba(255, 255, 255, 0.09);
+            color: var(--text-main);
+            width: calc(var(--header-h) - 14px);
+            height: calc(var(--header-h) - 14px);
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 15px;
+            cursor: pointer;
+            transition: background 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+            flex-shrink: 0;
+        }
+
+        body.tv-mode .icon-btn {
+            font-size: 18px;
+        }
+
+        .icon-btn:hover {
+            background: rgba(255, 255, 255, 0.22);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+        }
+
+        .icon-btn:active {
+            transform: scale(0.92);
+        }
+
+        .mode-switcher .icon-btn {
+            width: calc(var(--header-h) - 18px);
+            height: calc(var(--header-h) - 18px);
+            background: transparent;
+            font-weight: 700;
+            font-size: 13px;
+        }
+
+        body.tv-mode .mode-switcher .icon-btn {
+            font-size: 16px;
+        }
+
+        .mode-switcher .icon-btn:hover {
+            background: rgba(255, 255, 255, 0.18);
+        }
+
+        #modeTitleBtn {
+            appearance: none;
+            border: none;
+            background: transparent;
+            color: var(--text-main);
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: 700;
+            padding: 0 11px;
+            height: calc(var(--header-h) - 18px);
+            border-radius: var(--radius-pill);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 240px;
+            transition: background 0.15s ease;
+        }
+
+        body.tv-mode #modeTitleBtn {
+            font-size: 16px;
+            max-width: 340px;
+            padding: 0 14px;
+        }
+
+        #modeTitleBtn:hover {
+            background: rgba(255, 255, 255, 0.14);
+        }
+
+        .mode-index {
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--accent-blue);
+            background: rgba(56, 189, 248, 0.18);
+            padding: 2px 7px;
+            border-radius: var(--radius-pill);
+            flex-shrink: 0;
+        }
+
+        body.tv-mode .mode-index {
+            font-size: 13px;
+        }
+
+        /* Licznik punktów */
+        .score-pill {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            height: calc(var(--header-h) - 14px);
+            padding: 0 12px;
+            border-radius: var(--radius-pill);
+            background: linear-gradient(135deg, rgba(250, 204, 21, 0.24), rgba(245, 158, 11, 0.28));
+            border: 1px solid rgba(253, 224, 71, 0.5);
+            color: var(--accent-gold);
+            font-weight: 800;
+            font-size: 14px;
+            transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+            white-space: nowrap;
+        }
+
+        body.tv-mode .score-pill {
+            font-size: 17px;
+            padding: 0 15px;
+        }
+
+        .score-pill.pop {
+            transform: scale(1.18);
+        }
+
+        /* Status pada */
+        .pad-status-pill {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            height: calc(var(--header-h) - 14px);
+            padding: 0 10px;
+            border-radius: var(--radius-pill);
+            background: rgba(255, 255, 255, 0.07);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-dim);
+            white-space: nowrap;
+        }
+
+        body.tv-mode .pad-status-pill {
+            font-size: 14px;
+            padding: 0 13px;
+        }
+
+        .pad-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: #64748b;
+            transition: background 0.25s, box-shadow 0.25s;
+            flex-shrink: 0;
+        }
+
+        .pad-dot.connected {
+            background: var(--accent-green);
+            box-shadow: 0 0 9px var(--accent-green);
+        }
+
+        /* =========================================================
+           NATYWNY DIALOG: HUB 12 GIER (100% STEROWANY PADEM)
+        ========================================================= */
+        dialog#hubDialog {
+            padding: 0;
+            border: 1px solid rgba(148, 163, 255, 0.35);
+            border-radius: 24px;
+            background: rgba(13, 18, 48, 0.96);
+            color: var(--text-main);
+            box-shadow: 0 28px 80px rgba(0, 0, 0, 0.72);
+            width: min(1080px, calc(100vw - 36px));
+            max-height: calc(100vh - 36px);
+            overflow: hidden;
+        }
+
+        dialog#hubDialog[open] {
+            display: flex;
+            flex-direction: column;
+        }
+
+        dialog#hubDialog:modal {
+            overscroll-behavior: contain;
+        }
+
+        dialog#hubDialog::backdrop {
+            background: rgba(4, 7, 22, 0.72);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            overflow: hidden;
+            overscroll-behavior: contain;
+        }
+
+        @media (prefers-reduced-motion: no-preference) {
+            dialog#hubDialog[open] {
+                animation: hubPopIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+            }
+        }
+
+        @keyframes hubPopIn {
+            from { opacity: 0; transform: scale(0.95) translateY(8px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        .hub-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 16px 22px 12px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .hub-title-wrap {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        #hubTitle {
+            margin: 0;
+            font-size: 22px;
+            font-weight: 800;
+            letter-spacing: -0.2px;
+        }
+
+        body.tv-mode #hubTitle {
+            font-size: 26px;
+        }
+
+        .hub-badges {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .hub-badge {
+            font-size: 12px;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: var(--radius-pill);
+            background: rgba(255, 255, 255, 0.09);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            color: var(--text-dim);
+            white-space: nowrap;
+        }
+
+        .hub-badge.gold {
+            color: var(--accent-gold);
+            border-color: rgba(253, 224, 71, 0.42);
+            background: rgba(250, 204, 21, 0.14);
+        }
+
+        .hub-close-btn {
+            appearance: none;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            background: rgba(255, 255, 255, 0.08);
+            color: var(--text-main);
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            font-size: 17px;
+            cursor: pointer;
+            transition: background 0.15s, transform 0.12s;
+            flex-shrink: 0;
+        }
+
+        .hub-close-btn:hover { background: rgba(255, 255, 255, 0.2); }
+        .hub-close-btn:active { transform: scale(0.92); }
+
+        .hub-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 12px;
+            padding: 16px 22px;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+        }
+
+        @media (max-width: 900px) {
+            .hub-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        }
+
+        @media (max-width: 640px) {
+            .hub-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; padding: 12px; }
+        }
+
+        .hub-card {
+            appearance: none;
+            position: relative;
+            border: 2px solid rgba(148, 163, 255, 0.2);
+            background: linear-gradient(160deg, rgba(30, 41, 92, 0.72), rgba(18, 24, 58, 0.85));
+            color: var(--text-main);
+            font-family: inherit;
+            border-radius: 18px;
+            padding: 14px 14px 12px;
+            text-align: left;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            min-height: 112px;
+            transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+        }
+
+        body.tv-mode .hub-card {
+            min-height: 132px;
+            padding: 16px;
+        }
+
+        .hub-card:hover {
+            border-color: rgba(125, 211, 252, 0.6);
+            background: linear-gradient(160deg, rgba(44, 60, 128, 0.84), rgba(24, 34, 80, 0.92));
+            transform: translateY(-2px);
+        }
+
+        .hub-card.selected,
+        .hub-card:focus-visible {
+            border-color: var(--accent-gold);
+            background: linear-gradient(160deg, rgba(56, 78, 164, 0.94), rgba(28, 40, 96, 0.96));
+            box-shadow: 0 0 0 3px rgba(253, 224, 71, 0.35), 0 12px 26px rgba(0, 0, 0, 0.45);
+            transform: scale(1.03);
+            outline: none;
+        }
+
+        .hub-card.active-mode {
+            border-color: var(--accent-blue);
+        }
+
+        .hub-card.active-mode.selected {
+            border-color: var(--accent-gold);
+        }
+
+        .hub-card-top {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .hub-card-icon {
+            font-size: 32px;
+            line-height: 1;
+            filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.3));
+        }
+
+        body.tv-mode .hub-card-icon {
+            font-size: 38px;
+        }
+
+        .hub-card-stars {
+            font-size: 12px;
+            font-weight: 800;
+            color: var(--accent-gold);
+            background: rgba(250, 204, 21, 0.14);
+            border: 1px solid rgba(253, 224, 71, 0.32);
+            padding: 2px 8px;
+            border-radius: var(--radius-pill);
+            white-space: nowrap;
+        }
+
+        .hub-card-name {
+            font-size: 15px;
+            font-weight: 800;
+            line-height: 1.2;
+        }
+
+        body.tv-mode .hub-card-name {
+            font-size: 17px;
+        }
+
+        .hub-card-meta {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            margin-top: auto;
+        }
+
+        .skill-tag {
+            font-size: 11px;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: var(--radius-pill);
+            background: rgba(56, 189, 248, 0.18);
+            color: #7dd3fc;
+            border: 1px solid rgba(56, 189, 248, 0.28);
+            white-space: nowrap;
+        }
+
+        body.tv-mode .skill-tag {
+            font-size: 12px;
+        }
+
+        .hub-card-num {
+            font-size: 11px;
+            font-weight: 700;
+            color: rgba(203, 213, 225, 0.65);
+        }
+
+        .hub-footer {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 10px 18px;
+            padding: 12px 20px 14px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            background: rgba(7, 10, 28, 0.65);
+            font-size: 12px;
+            color: var(--text-dim);
+        }
+
+        body.tv-mode .hub-footer {
+            font-size: 14px;
+        }
+
+        .hub-hint-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            white-space: nowrap;
+        }
+
+        /* =========================================================
+           PANEL USTAWIEŃ (POPOVER)
+        ========================================================= */
+        .popover {
+            position: fixed;
+            top: calc(var(--edge-pad) + var(--header-h) + 8px);
+            right: var(--edge-pad);
+            width: 315px;
+            max-width: calc(100vw - 24px);
+            background: rgba(15, 20, 52, 0.95);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius-card);
+            box-shadow: 0 18px 46px rgba(0, 0, 0, 0.58);
+            padding: 13px;
+            font-size: 12px;
+            z-index: 40;
+            display: none;
+            transform-origin: top right;
+        }
+
+        .popover.open {
+            display: block;
+        }
+
+        @media (prefers-reduced-motion: no-preference) {
+            .popover.open {
+                animation: popIn 0.16s ease-out both;
+            }
+        }
+
+        @keyframes popIn {
+            from { opacity: 0; transform: translateY(-6px) scale(0.97); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        .setting-row {
+            margin-bottom: 10px;
+        }
+
+        .setting-grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .setting-label {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.45px;
+            color: var(--text-dim);
+            margin-bottom: 5px;
+            display: block;
+        }
+
+        .seg-group {
+            display: flex;
+            gap: 4px;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 3px;
+            border-radius: 10px;
+        }
+
+        .seg-btn {
+            flex: 1;
+            border: none;
+            background: transparent;
+            color: var(--text-dim);
+            font-family: inherit;
+            font-size: 12px;
+            font-weight: 600;
+            padding: 5px 6px;
+            border-radius: 7px;
+            cursor: pointer;
+            transition: background 0.15s, color 0.15s;
+        }
+
+        .seg-btn:hover {
+            background: rgba(255, 255, 255, 0.08);
+            color: #fff;
+        }
+
+        .seg-btn.active {
+            background: #3b82f6;
+            color: #fff;
+            box-shadow: 0 2px 8px rgba(59, 130, 246, 0.4);
+        }
+
+        .danger-btn {
+            width: 100%;
+            appearance: none;
+            border: 1px solid rgba(251, 113, 133, 0.35);
+            background: rgba(251, 113, 133, 0.12);
+            color: #fecdd3;
+            font-family: inherit;
+            font-size: 12px;
+            font-weight: 700;
+            padding: 7px 10px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: background 0.15s, border-color 0.15s;
+        }
+
+        .danger-btn:hover {
+            background: rgba(251, 113, 133, 0.22);
+        }
+
+        .danger-btn.armed {
+            background: #e11d48;
+            border-color: #fda4af;
+            color: #fff;
+        }
+
+        .shortcuts-box {
+            border-top: 1px solid rgba(255, 255, 255, 0.12);
+            padding-top: 8px;
+            margin-top: 9px;
+            display: grid;
+            grid-template-columns: auto 1fr;
+            gap: 4px 10px;
+            font-size: 11px;
+            color: var(--text-dim);
+        }
+
+        .kbd {
+            display: inline-block;
+            background: rgba(255, 255, 255, 0.13);
+            color: #fff;
+            padding: 1px 6px;
+            border-radius: 5px;
+            font-weight: 700;
+            font-size: 10px;
+            white-space: nowrap;
+        }
+
+        body.tv-mode .kbd {
+            font-size: 12px;
+            padding: 2px 7px;
+        }
+
+        /* =========================================================
+           TOAST ORAZ PODPOWIEDŹ CELU GRY
+        ========================================================= */
+        #toast {
+            position: fixed;
+            top: calc(var(--edge-pad) + var(--header-h) + 10px);
+            left: 50%;
+            transform: translateX(-50%) translateY(-8px);
+            background: rgba(15, 23, 62, 0.92);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(253, 224, 71, 0.5);
+            color: #fef08a;
+            font-size: 13px;
+            font-weight: 700;
+            padding: 6px 16px;
+            border-radius: var(--radius-pill);
+            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.42);
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s ease, transform 0.2s ease;
+            z-index: 45;
+            white-space: nowrap;
+        }
+
+        body.tv-mode #toast {
+            font-size: 16px;
+            padding: 8px 20px;
+        }
+
+        #toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        #hintPill {
+            position: fixed;
+            bottom: var(--edge-pad);
+            left: var(--edge-pad);
+            max-width: min(470px, calc(100vw - var(--hud-w) - 44px));
+            background: rgba(15, 20, 52, 0.72);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            border-radius: 16px;
+            padding: 8px 14px;
+            font-size: var(--hint-fs);
+            font-weight: 600;
+            color: #f1f5f9;
+            pointer-events: none;
+            z-index: 20;
+            transition: opacity 0.25s ease;
+            line-height: 1.32;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        /* =========================================================
+           KOMPAKTOWY, CHOWANY PODGLĄD PADA (LIVE HUD + D-PAD)
+        ========================================================= */
+        #gamepadHud {
+            position: fixed;
+            bottom: var(--edge-pad);
+            right: var(--edge-pad);
+            width: var(--hud-w);
+            background: rgba(15, 20, 52, 0.74);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid var(--glass-border);
+            border-radius: 18px;
+            padding: 7px 9px 9px;
+            z-index: 25;
+            box-shadow: 0 8px 26px rgba(0, 0, 0, 0.38);
+            transition: width 0.2s ease, height 0.2s ease, opacity 0.25s ease, padding 0.2s ease;
+        }
+
+        #gamepadHud.collapsed {
+            width: 44px;
+            height: 44px;
+            padding: 0;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+
+        #gamepadHud.collapsed .hud-body,
+        #gamepadHud.collapsed .hud-header {
+            display: none;
+        }
+
+        #hudCollapseBtn {
+            display: none;
+        }
+
+        #gamepadHud.collapsed #hudCollapseBtn {
+            display: flex;
+            width: 100%;
+            height: 100%;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            background: transparent;
+            border: none;
+            cursor: pointer;
+        }
+
+        .hud-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 4px;
+            margin-bottom: 6px;
+        }
+
+        .hud-triggers {
+            display: flex;
+            gap: 3px;
+            flex: 1;
+        }
+
+        .hud-pill {
+            font-size: 9px;
+            font-weight: 800;
+            padding: 2px 5px;
+            border-radius: 5px;
+            background: rgba(255, 255, 255, 0.11);
+            color: #94a3b8;
+            transition: background 0.08s, color 0.08s;
+        }
+
+        body.tv-mode .hud-pill {
+            font-size: 11px;
+            padding: 2px 6px;
+        }
+
+        .hud-pill.active {
+            background: var(--accent-blue);
+            color: #0f172a;
+        }
+
+        .hud-min-btn {
+            border: none;
+            background: transparent;
+            color: #94a3b8;
+            font-size: 13px;
+            cursor: pointer;
+            padding: 0 3px;
+            line-height: 1;
+            border-radius: 6px;
+        }
+
+        .hud-min-btn:hover { color: #fff; }
+
+        .hud-body {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 5px;
+        }
+
+        .mini-stick-wrap {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+        }
+
+        .mini-stick {
+            position: relative;
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            background: rgba(0, 0, 0, 0.38);
+            border: 1.5px solid rgba(148, 163, 255, 0.38);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        body.tv-mode .mini-stick {
+            width: 44px;
+            height: 44px;
+        }
+
+        .mini-stick.primary {
+            border-color: var(--accent-green);
+        }
+
+        .mini-stick-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--accent-blue);
+            box-shadow: 0 0 6px rgba(56, 189, 248, 0.8);
+            transform: translate(0, 0);
+            will-change: transform;
+        }
+
+        .mini-stick.primary .mini-stick-dot {
+            background: var(--accent-green);
+            box-shadow: 0 0 6px rgba(74, 222, 128, 0.8);
+        }
+
+        .mini-stick-lbl {
+            font-size: 9px;
+            font-weight: 800;
+            color: #94a3b8;
+        }
+
+        /* Mini krzyżak D-pad */
+        .mini-dpad {
+            position: relative;
+            width: 30px;
+            height: 30px;
+            flex-shrink: 0;
+        }
+
+        body.tv-mode .mini-dpad {
+            width: 36px;
+            height: 36px;
+        }
+
+        .dpad-arm {
+            position: absolute;
+            background: rgba(255, 255, 255, 0.14);
+            border-radius: 3px;
+            transition: background 0.08s;
+        }
+
+        .dpad-arm.up    { top: 0;    left: 33%; width: 34%; height: 34%; }
+        .dpad-arm.down  { bottom: 0; left: 33%; width: 34%; height: 34%; }
+        .dpad-arm.left  { left: 0;   top: 33%;  width: 34%; height: 34%; }
+        .dpad-arm.right { right: 0;  top: 33%;  width: 34%; height: 34%; }
+
+        .dpad-arm.active {
+            background: var(--accent-gold);
+            box-shadow: 0 0 6px var(--accent-gold);
+        }
+
+        /* 4 przyciski akcji w rombie */
+        .face-diamond {
+            position: relative;
+            width: 46px;
+            height: 46px;
+            flex-shrink: 0;
+        }
+
+        body.tv-mode .face-diamond {
+            width: 54px;
+            height: 54px;
+        }
+
+        .face-btn {
+            position: absolute;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            font-size: 9px;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255, 255, 255, 0.13);
+            color: #cbd5e1;
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            transition: transform 0.08s, background 0.08s;
+        }
+
+        body.tv-mode .face-btn {
+            width: 19px;
+            height: 19px;
+            font-size: 10px;
+        }
+
+        .face-btn.btn-y { top: 0;    left: 50%; transform: translateX(-50%); }
+        .face-btn.btn-x { top: 50%;  left: 0;   transform: translateY(-50%); }
+        .face-btn.btn-b { top: 50%;  right: 0;  transform: translateY(-50%); }
+        .face-btn.btn-a { bottom: 0; left: 50%; transform: translateX(-50%); }
+
+        .face-btn.btn-y.active { background: #eab308; color: #0f172a; transform: translateX(-50%) scale(1.2); box-shadow: 0 0 8px #eab308; }
+        .face-btn.btn-x.active { background: #3b82f6; color: #fff;    transform: translateY(-50%) scale(1.2); box-shadow: 0 0 8px #3b82f6; }
+        .face-btn.btn-b.active { background: #ef4444; color: #fff;    transform: translateY(-50%) scale(1.2); box-shadow: 0 0 8px #ef4444; }
+        .face-btn.btn-a.active { background: #22c55e; color: #fff;    transform: translateX(-50%) scale(1.2); box-shadow: 0 0 8px #22c55e; }
+
+        /* =========================================================
+           TRYB MINIMALNY (UKRYJ UI)
+        ========================================================= */
+        body.minimal-ui #topHeader,
+        body.minimal-ui #hintPill,
+        body.minimal-ui #gamepadHud {
+            opacity: 0;
+            pointer-events: none;
+            transform: translateY(-10px);
+        }
+
+        #restoreUiBtn {
+            position: fixed;
+            top: var(--edge-pad);
+            right: var(--edge-pad);
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border: 1px solid rgba(255, 255, 255, 0.24);
+            background: rgba(15, 20, 52, 0.62);
+            backdrop-filter: blur(8px);
+            color: #fff;
+            font-size: 18px;
+            cursor: pointer;
+            z-index: 50;
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+
+        body.minimal-ui #restoreUiBtn {
+            display: flex;
+        }
+
+        @media (max-width: 600px) {
+            #modeTitleBtn { max-width: 145px; font-size: 12px; padding: 0 7px; }
+            .pad-status-text { display: none; }
+            #hintPill { font-size: 11px; max-width: calc(100vw - 175px); padding: 6px 10px; }
+            .mini-dpad { display: none; }
+            #gamepadHud { width: 152px; }
+        }
+    </style>
+</head>
+<body>
+    <!-- PLANSZA GRY 100% EKRANU -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- PŁYWAJĄCY HEADER -->
+    <header id="topHeader">
+        <div class="header-group">
+            <div class="mode-switcher">
+                <button id="prevModeBtn" type="button" class="icon-btn" title="Poprzedni tryb (LB / Q)" aria-label="Poprzednia gra">◀</button>
+                <button id="modeTitleBtn" type="button" title="Wybierz grę (Select / M)" aria-haspopup="dialog" aria-controls="hubDialog">
+                    <span id="modeIcon">⭐</span>
+                    <span id="modeName">Łap Gwiazdki</span>
+                    <span id="modeCounter" class="mode-index">1/12</span>
+                </button>
+                <button id="nextModeBtn" type="button" class="icon-btn" title="Następny tryb (RB / E)" aria-label="Następna gra">▶</button>
+            </div>
+        </div>
+
+        <div class="header-group">
+            <div id="scorePill" class="score-pill" title="Zdobyte gwiazdki">
+                <span>⭐</span>
+                <span id="scoreValue">0</span>
+            </div>
+
+            <div class="pad-status-pill" title="Status kontrolera">
+                <span id="padDot" class="pad-dot"></span>
+                <span class="pad-status-text" id="padText">Pad</span>
+            </div>
+
+            <button id="resetBtn" type="button" class="icon-btn" title="Nowa plansza (Start / R)" aria-label="Nowa plansza">↻</button>
+            <button id="soundBtn" type="button" class="icon-btn" title="Włącz / wyłącz dźwięk" aria-label="Dźwięk">🔊</button>
+            <button id="settingsBtn" type="button" class="icon-btn" title="Ustawienia i sterowanie" aria-label="Ustawienia" aria-expanded="false" aria-controls="settingsPopover">⚙️</button>
+            <button id="minimalBtn" type="button" class="icon-btn" title="Tryb minimalny (ukryj UI)" aria-label="Ukryj interfejs">👁️</button>
+        </div>
+    </header>
+
+    <!-- PRZYCISK PRZYWRACANIA UI W TRYBIE MINIMALNYM -->
+    <button id="restoreUiBtn" type="button" title="Pokaż pasek narzędzi" aria-label="Pokaż interfejs">👁️</button>
+
+    <!-- HUB 12 GIER (NATYWNY DIALOG — 100% STEROWANY PADEM / PILOTEM) -->
+    <dialog id="hubDialog" closedby="any" aria-labelledby="hubTitle">
+        <div class="hub-header">
+            <div class="hub-title-wrap">
+                <h1 id="hubTitle">🎮 Wybierz grę</h1>
+                <div class="hub-badges">
+                    <span id="hubStyleBadge" class="hub-badge">Pad: Xbox</span>
+                    <span id="hubSpeedBadge" class="hub-badge">🐢 Wolno</span>
+                    <span id="hubTotalStars" class="hub-badge gold">⭐ 0</span>
+                </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+                <button id="hubExitBtn" type="button" class="hub-badge" style="display:none;cursor:pointer;padding:6px 12px;color:#fecdd3;border-color:rgba(251,113,133,0.42);background:rgba(251,113,133,0.14);">🚪 Wyjdź</button>
+                <button id="hubCloseBtn" type="button" class="hub-close-btn" aria-label="Zamknij wybór gier">✕</button>
+            </div>
+        </div>
+        <div id="hubGrid" class="hub-grid"></div>
+        <div id="hubFooter" class="hub-footer"></div>
+    </dialog>
+
+    <!-- PANEL USTAWIEŃ I SKRÓTÓW -->
+    <div id="settingsPopover" class="popover" role="region" aria-label="Ustawienia gry">
+        <div class="setting-row">
+            <span class="setting-label">Prędkość ruchu (LT / RT)</span>
+            <div class="seg-group" id="speedGroup">
+                <button type="button" class="seg-btn active" data-speed="slow">🐢 Wolno</button>
+                <button type="button" class="seg-btn" data-speed="medium">🚶 Średnio</button>
+                <button type="button" class="seg-btn" data-speed="fast">🚀 Szybko</button>
+            </div>
+        </div>
+
+        <div class="setting-row">
+            <span class="setting-label">Główna gałka (LB + RB)</span>
+            <div class="seg-group" id="stickGroup">
+                <button type="button" class="seg-btn active" data-stick="L">Lewa (L)</button>
+                <button type="button" class="seg-btn" data-stick="R">Prawa (R)</button>
+            </div>
+        </div>
+
+        <div class="setting-row">
+            <span class="setting-label">Symbole przycisków</span>
+            <div class="seg-group" id="styleGroup">
+                <button type="button" class="seg-btn active" data-style="xbox">Xbox</button>
+                <button type="button" class="seg-btn" data-style="ps">PlayStation</button>
+                <button type="button" class="seg-btn" data-style="nintendo">Nintendo</button>
+            </div>
+        </div>
+
+        <div class="setting-grid-2">
+            <div>
+                <span class="setting-label">📳 Wibracje</span>
+                <div class="seg-group" id="hapticsGroup">
+                    <button type="button" class="seg-btn active" data-haptics="on">Wł.</button>
+                    <button type="button" class="seg-btn" data-haptics="off">Wył.</button>
+                </div>
+            </div>
+            <div>
+                <span class="setting-label">📺 Tryb TV</span>
+                <div class="seg-group" id="tvGroup">
+                    <button type="button" class="seg-btn" data-tv="on">Wł.</button>
+                    <button type="button" class="seg-btn active" data-tv="off">Wył.</button>
+                </div>
+            </div>
+        </div>
+
+        <button id="clearScoreBtn" type="button" class="danger-btn">🗑️ Wyzeruj zapisane gwiazdki</button>
+
+        <div class="shortcuts-box">
+            <span class="kbd" id="scMenu">Select</span><span>Menu 12 gier (klaw. M)</span>
+            <span class="kbd" id="scLBRB">LB / RB</span><span>Zmiana trybu (klaw. Q / E)</span>
+            <span class="kbd" id="scLTRT">LT / RT</span><span>Prędkość (klaw. [ / ])</span>
+            <span class="kbd" id="scComboLR">LB + RB</span><span>Przełącz gałkę L ↔ R</span>
+            <span class="kbd" id="scReset">LT + RT / Start</span><span>Reset planszy (klaw. R)</span>
+            <span class="kbd" id="scFace">A B X Y</span><span>Klawiatura: 1-4 / Z X C V / Spacja / P=Pad / H=HUD</span>
+        </div>
+    </div>
+
+    <!-- DYSKRETNY TOAST -->
+    <div id="toast" role="status" aria-live="polite">Zmieniono tryb</div>
+
+    <!-- PODPOWIEDŹ CELU GRY -->
+    <div id="hintPill">Poruszaj gałką i zbieraj świecące gwiazdki! ⭐</div>
+
+    <!-- PODGLĄD PADA NA ŻYWO (LIVE HUD) -->
+    <div id="gamepadHud">
+        <button id="hudCollapseBtn" type="button" title="Rozwiń podgląd pada" aria-label="Rozwiń podgląd pada">🎮</button>
+        <div class="hud-header">
+            <div class="hud-triggers">
+                <span id="hudLT" class="hud-pill">LT</span>
+                <span id="hudLB" class="hud-pill">LB</span>
+                <span id="hudRB" class="hud-pill">RB</span>
+                <span id="hudRT" class="hud-pill">RT</span>
+            </div>
+            <button id="hudMinBtn" type="button" class="hud-min-btn" title="Zwiń (klaw. H)" aria-label="Zwiń podgląd pada">✕</button>
+        </div>
+        <div class="hud-body">
+            <div class="mini-stick-wrap">
+                <div id="hudStickLWrap" class="mini-stick primary">
+                    <div id="hudStickL" class="mini-stick-dot"></div>
+                </div>
+                <span class="mini-stick-lbl">L</span>
+            </div>
+            <div class="mini-dpad" aria-hidden="true">
+                <div id="hudDpUp" class="dpad-arm up"></div>
+                <div id="hudDpDown" class="dpad-arm down"></div>
+                <div id="hudDpLeft" class="dpad-arm left"></div>
+                <div id="hudDpRight" class="dpad-arm right"></div>
+            </div>
+            <div class="mini-stick-wrap">
+                <div id="hudStickRWrap" class="mini-stick">
+                    <div id="hudStickR" class="mini-stick-dot"></div>
+                </div>
+                <span class="mini-stick-lbl">R</span>
+            </div>
+            <div class="face-diamond">
+                <div id="hudBtnY" class="face-btn btn-y">Y</div>
+                <div id="hudBtnX" class="face-btn btn-x">X</div>
+                <div id="hudBtnB" class="face-btn btn-b">B</div>
+                <div id="hudBtnA" class="face-btn btn-a">A</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    (() => {
+        'use strict';
+
+        /* =========================================================
+           1. KONFIGURACJA 12 TRYBÓW I SYMBOLI
+        ========================================================= */
+        const MODES = [
+            { id: 'stars',    icon: '⭐', name: 'Łap Gwiazdki',         skill: 'Gałka',            hint: 'Poruszaj gałką i zbieraj świecące gwiazdki! ⭐' },
+            { id: 'path',     icon: '🚀', name: 'Kosmiczna Ścieżka',    skill: 'Precyzja',         hint: 'Prowadź rakietę delikatnie po tęczowej ścieżce do METY! 🚀' },
+            { id: 'balloons', icon: '🎈', name: 'Celuj w Balony',       skill: 'Celowanie + {A}',  hint: 'Najedź celownikiem na balon i wciśnij {A} (lub przytrzymaj 0.5s)! 🎈' },
+            { id: 'trace',    icon: '🎨', name: 'Rysowanie po śladzie', skill: 'Kształty',         hint: 'Rysuj magicznym pędzlem po świecących kropkach kształtu! 🎨' },
+            { id: 'dual',     icon: '👯', name: 'Dwie Gałki',           skill: 'L + R naraz',      hint: 'Lewa gałka (WASD) = niebieska rakieta, Prawa (Strzałki) = pomarańczowa! 👯' },
+            { id: 'magnet',   icon: '🧲', name: 'Magiczny Magnes',      skill: 'Trzymaj {A}',      hint: 'Podleć nad kryształ, PRZYTRZYMAJ {A} by złapać i wrzuć do koszyka! 🧲' },
+            { id: 'buttons',  icon: '🌈', name: 'Kolorowe Przyciski',   skill: '{A} {B} {X} {Y}',  hint: 'Najedź różdżką na bańkę i wciśnij pasujący przycisk {A}/{B}/{X}/{Y}! 🌈' },
+            { id: 'pinata',   icon: '⚡', name: 'Turbo Piniaty',        skill: '{A} + Turbo {B}',  hint: 'Przycisk {B} = Turbo Zryw przez pierścienie, {A} = rozbij piniatę! ⚡' },
+            { id: 'unicorn',  icon: '🦄', name: 'Ogród Jednorożca',     skill: '{A} + Skok {B}',   hint: 'Podleć nad pąk i przytrzymaj {A}, by zakwitł! {B} = Tęczowy Skok! 🦄' },
+            { id: 'bakery',   icon: '🧁', name: 'Cukiernia Księżniczki',skill: '{A} {B} {X} {Y}',  hint: 'Najedź na punkt na babeczce i wciśnij pasujący przycisk ({A}🍓 {B}🌸 {X}⭐ {Y}💖)! 🧁' },
+            { id: 'kitten',   icon: '🐱', name: 'Koci Domek',           skill: '{A} {B} {X}',      hint: 'Podążaj za kotkiem i spełnij życzenie: {A}💖 Głaskanie, {B}🧶 Kłębek, {X}🐟 Rybka! 🐱' },
+            { id: 'mermaid',  icon: '🧜‍♀️', name: 'Syrenka i Perły',    skill: '{A}/{RT} + {B}',   hint: 'Podpłyń do muszelki i wciśnij {A} (lub {RT}), by zdobyć perłę! {B} = Delfini Plusk! 🧜‍♀️' }
+        ];
+
+        // Indeksy standardowe Gamepad API: A=dół(0), B=prawo(1), X=lewo(2), Y=góra(3)
+        const BUTTON_STYLES = {
+            xbox:     { A: 'A', B: 'B', X: 'X', Y: 'Y', LB: 'LB', RB: 'RB', LT: 'LT', RT: 'RT', Start: 'Start',   Select: 'Back' },
+            ps:       { A: '✕', B: '○', X: '□', Y: '△', LB: 'L1', RB: 'R1', LT: 'L2', RT: 'R2', Start: 'Options', Select: 'Share' },
+            nintendo: { A: 'B', B: 'A', X: 'Y', Y: 'X', LB: 'L',  RB: 'R',  LT: 'ZL', RT: 'ZR', Start: '+',       Select: '-' }
+        };
+        const STYLE_ORDER = ['xbox', 'ps', 'nintendo'];
+        const STYLE_NAMES = { xbox: 'Xbox', ps: 'PlayStation', nintendo: 'Nintendo' };
+
+        const BUTTON_COLORS = {
+            A: { main: '#22c55e', glow: '#86efac' },
+            B: { main: '#ef4444', glow: '#fca5a5' },
+            X: { main: '#3b82f6', glow: '#93c5fd' },
+            Y: { main: '#eab308', glow: '#fef08a' }
+        };
+
+        const SPEEDS = { slow: 230, medium: 390, fast: 560 };
+        const SPEED_ORDER = ['slow', 'medium', 'fast'];
+        const SPEED_LABELS = { slow: '🐢 Wolno', medium: '🚶 Średnio', fast: '🚀 Szybko' };
+        const PRAISE = ['Super! 🌟', 'Brawo! 🎉', 'Ekstra! ✨', 'Świetnie! 🚀', 'Mistrz! 🏆', 'Wow! 💫'];
+        const DEADZONE = 0.14;
+        const STORAGE_KEY = 'mistrz_pada_v2';
+        const GUIDE_IDLE_SECONDS = 4.5;
+
+        /* =========================================================
+           2. TRWAŁY ZAPIS (BEZPIECZNY DLA OGRANICZONYCH WEBVIEW)
+        ========================================================= */
+        function loadPrefs() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                return raw ? JSON.parse(raw) : {};
+            } catch {
+                return {};
+            }
+        }
+
+        function savePrefs() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                    score: state.score,
+                    perModeScore: state.perModeScore,
+                    speed: state.speed,
+                    stick: state.stick,
+                    btnStyle: state.btnStyle,
+                    soundEnabled: Sound.enabled,
+                    hapticsEnabled: Haptics.enabled,
+                    tvMode: state.tvMode,
+                    hudCollapsed: document.getElementById('gamepadHud').classList.contains('collapsed')
+                }));
+            } catch {
+                // Cicho ignoruj brak dostępu do localStorage
+            }
+        }
+
+        /* =========================================================
+           3. SILNIK DŹWIĘKOWY (WEB AUDIO) + WIBRACJE (HAPTICS)
+        ========================================================= */
+        const Sound = {
+            ctx: null,
+            enabled: true,
+            init() {
+                if (!this.ctx) {
+                    const AC = window.AudioContext || window.webkitAudioContext;
+                    if (AC) this.ctx = new AC();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume().catch(() => {});
+                }
+            },
+            tone(freq, type, duration, vol = 0.15, delay = 0, endFreq = null) {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime + delay;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, now);
+                if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+                gain.gain.setValueAtTime(vol, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + duration + 0.02);
+            },
+            star() {
+                [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, 'triangle', 0.18, 0.14, i * 0.045));
+            },
+            pop() { this.tone(460, 'sine', 0.11, 0.22, 0, 95); },
+            checkpoint() { this.tone(620, 'sine', 0.15, 0.16, 0, 880); },
+            scaleNote(step) {
+                const scale = [261.6, 293.7, 329.6, 392.0, 440.0, 523.3, 587.3, 659.3, 784.0, 880.0, 1046.5];
+                this.tone(scale[step % scale.length], 'triangle', 0.16, 0.15);
+            },
+            magnetGrab() { this.tone(320, 'sine', 0.14, 0.16, 0, 620); },
+            magnetDrop() {
+                this.tone(523.25, 'triangle', 0.14, 0.16, 0, 783.99);
+                this.tone(783.99, 'triangle', 0.2, 0.16, 0.08, 1046.5);
+            },
+            dash() {
+                this.tone(240, 'sawtooth', 0.18, 0.08, 0, 680);
+                this.tone(520, 'sine', 0.18, 0.12, 0, 180);
+            },
+            laser() { this.tone(880, 'triangle', 0.14, 0.14, 0, 260); },
+            wobble() { this.tone(220, 'sine', 0.14, 0.12, 0, 185); },
+            fanfare() {
+                [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, 'triangle', i === 3 ? 0.42 : 0.14, 0.17, i * 0.11));
+            },
+            sparkle() {
+                [659.25, 880, 1174.66, 1318.5].forEach((f, i) => this.tone(f, 'sine', 0.16, 0.12, i * 0.04));
+            },
+            purr() {
+                this.tone(180, 'triangle', 0.16, 0.14, 0, 240);
+                this.tone(240, 'triangle', 0.18, 0.12, 0.12, 200);
+            },
+            bubbles() {
+                [380, 520, 740].forEach((f, i) => this.tone(f, 'sine', 0.1, 0.13, i * 0.05, f * 1.35));
+            },
+            chomp() {
+                this.tone(300, 'triangle', 0.08, 0.16, 0, 150);
+                this.tone(360, 'triangle', 0.08, 0.16, 0.1, 180);
+            },
+            ui() { this.tone(700, 'sine', 0.06, 0.08, 0, 850); }
+        };
+
+        const Haptics = {
+            enabled: true,
+            activeGp: null,
+            pulse(duration = 70, weak = 0.25, strong = 0.18) {
+                if (!this.enabled) return;
+                if (window.NativePad && typeof window.NativePad.rumble === 'function') {
+                    try {
+                        window.NativePad.rumble(Math.round(duration), Number(weak) || 0, Number(strong) || 0);
+                    } catch { /* Ignoruj błąd mostka */ }
+                    return;
+                }
+                if (!this.activeGp) return;
+                const act = this.activeGp.vibrationActuator;
+                if (act && typeof act.playEffect === 'function') {
+                    try {
+                        act.playEffect('dual-rumble', {
+                            startDelay: 0,
+                            duration,
+                            weakMagnitude: weak,
+                            strongMagnitude: strong
+                        }).catch(() => {});
+                    } catch { /* Brak wsparcia na tym kontrolerze/przeglądarce */ }
+                }
+            },
+            pop()    { this.pulse(75, 0.35, 0.22); },
+            grab()   { this.pulse(55, 0.28, 0.12); },
+            wobble() { this.pulse(65, 0.16, 0.05); },
+            win() {
+                this.pulse(130, 0.45, 0.35);
+                setTimeout(() => this.pulse(200, 0.55, 0.45), 160);
+            }
+        };
+
+        /* =========================================================
+           4. WAKE LOCK (CHRONI PRZED WYGASZACZEM NA TV)
+        ========================================================= */
+        let wakeLock = null;
+        async function requestWakeLock() {
+            if (!('wakeLock' in navigator) || document.hidden) return;
+            try {
+                if (wakeLock && !wakeLock.released) return;
+                wakeLock = await navigator.wakeLock.request('screen');
+                wakeLock.addEventListener('release', () => { wakeLock = null; });
+            } catch { /* Ignoruj odmowę lub brak wsparcia */ }
+        }
+
+        /* =========================================================
+           5. STAN APLIKACJI I CANVAS
+        ========================================================= */
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const hubDialog = document.getElementById('hubDialog');
+
+        const state = {
+            width: window.innerWidth,
+            height: window.innerHeight,
+            modeIndex: 0,
+            speed: 'slow',
+            stick: 'L',
+            btnStyle: 'xbox',
+            tvMode: window.innerWidth >= 1100,
+            score: 0,
+            lastMilestone: 0,
+            perModeScore: {},
+            gamepadConnected: false,
+            lastGamepadId: '',
+            idleTimer: 0,
+
+            // Nawigacja w Hubie 12 gier
+            hubSelectedIdx: 0,
+            hubNavRepeatTimer: 0,
+            hubPrevDir: null,
+
+            // Wygładzone wejścia
+            lx: 0, ly: 0,
+            rx: 0, ry: 0,
+            mainX: 0, mainY: 0,
+            dpad: { up: false, down: false, left: false, right: false },
+
+            // Przyciski aktualne i poprzednie
+            btn: { A: false, B: false, X: false, Y: false, LB: false, RB: false, LT: false, RT: false, Start: false, Select: false, HudToggle: false },
+            prevBtn: { A: false, B: false, X: false, Y: false, LB: false, RB: false, LT: false, RT: false, Start: false, Select: false, HudToggle: false },
+            comboLock: { lbrb: false, ltrt: false },
+
+            // Gracz główny i drugi
+            p1: { x: 400, y: 300, angle: -Math.PI / 2, vx: 0, vy: 0, dashTimer: 0, dashDx: 0, dashDy: 0 },
+            p2: { x: 500, y: 300, angle: -Math.PI / 2 },
+
+            // Efekty
+            bgStars: [],
+            particles: [],
+            ringsFx: [],
+            texts: [],
+            beams: [],
+            crosshairPulse: 0,
+
+            // Dane trybów
+            stars: [],
+            path: { pts: [], cps: [], next: 0, done: false, timer: 0, trail: [] },
+            balloons: [],
+            trace: { shapeIdx: 0, shapeName: '', pts: [], next: 0, done: false, timer: 0, drawn: [] },
+            dual: { blueTarget: null, orangeTarget: null },
+            magnet: { baskets: [], items: [], heldItem: null },
+            buttons: { bubbles: [] },
+            pinata: { pinatas: [], rings: [] },
+            unicorn: { buds: [], butterflies: [], done: false, timer: 0 },
+            bakery: { flavorIdx: 0, spots: [], done: false, timer: 0 },
+            kitten: { x: 400, y: 300, tx: 500, ty: 300, desire: 'A', happyTimer: 0, facing: 1, step: 0 },
+            mermaid: { shells: [], bubbles: [], done: false, timer: 0 }
+        };
+
+        const keys = {};
+        const pointer = { active: false, down: false, x: 0, y: 0, justClicked: false };
+        let clearArmedTimer = null;
+        let lastTime = 0;
+        let rafId = 0;
+
+        /* =========================================================
+           6. POMOCNICZE FUNKCJE (GEOMETRIA, RYSOWANIE, UI)
+        ========================================================= */
+        function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+
+        // Zgodny ze starszym Android TV WebView helper zaokrąglonego prostokąta
+        function drawRoundRect(c, x, y, w, h, r) {
+            if (typeof c.roundRect === 'function') {
+                c.roundRect(x, y, w, h, r);
+                return;
+            }
+            const rad = Math.min(r, w / 2, h / 2);
+            c.moveTo(x + rad, y);
+            c.arcTo(x + w, y, x + w, y + h, rad);
+            c.arcTo(x + w, y + h, x, y + h, rad);
+            c.arcTo(x, y + h, x, y, rad);
+            c.arcTo(x, y, x + w, y, rad);
+            c.closePath();
+        }
+
+        let toastTimer = null;
+        function showToast(msg) {
+            const el = document.getElementById('toast');
+            el.textContent = msg;
+            el.classList.add('show');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => el.classList.remove('show'), 1600);
+        }
+
+        function formatHint(raw) {
+            const s = BUTTON_STYLES[state.btnStyle];
+            return raw
+                .replace(/\{A\}/g, s.A)
+                .replace(/\{B\}/g, s.B)
+                .replace(/\{X\}/g, s.X)
+                .replace(/\{Y\}/g, s.Y)
+                .replace(/\{RT\}/g, s.RT);
+        }
+
+        function hudExclusionRect() {
+            const hud = document.getElementById('gamepadHud');
+            const pad = state.tvMode ? 22 : 14;
+            if (hud.classList.contains('collapsed')) {
+                return { left: state.width - 70, top: state.height - 70 };
+            }
+            const w = state.tvMode ? 236 : 194;
+            const h = state.tvMode ? 126 : 112;
+            return { left: state.width - w - pad, top: state.height - h - pad };
+        }
+
+        function safeRect() {
+            const edge = state.tvMode ? 22 : 12;
+            const headerH = state.tvMode ? 54 : 46;
+            const top = edge + headerH + 34;
+            const bottom = state.height - (state.tvMode ? 96 : 82);
+            return {
+                left: state.tvMode ? 84 : 64,
+                right: state.width - (state.tvMode ? 84 : 64),
+                top: Math.min(top, state.height * 0.35),
+                bottom: Math.max(bottom, state.height * 0.65)
+            };
+        }
+
+        // Akceptuje tablicę punktów do omijania (gracz + inne obiekty) i omija HUD
+        function randomSafePoint(avoidPoints = [], minDist = 115) {
+            const r = safeRect();
+            const hud = hudExclusionRect();
+            const w = Math.max(40, r.right - r.left);
+            const h = Math.max(40, r.bottom - r.top);
+            let pts = Array.isArray(avoidPoints) ? avoidPoints : [];
+            let best = { x: state.width / 2, y: state.height / 2 };
+            let bestMinD = -1;
+
+            for (let t = 0; t < 40; t++) {
+                const x = r.left + Math.random() * w;
+                const y = r.top + Math.random() * h;
+                if (x > hud.left && y > hud.top) continue;
+                let md = Infinity;
+                for (const ap of pts) {
+                    const d = Math.hypot(x - ap.x, y - ap.y);
+                    if (d < md) md = d;
+                }
+                if (md >= minDist) return { x, y };
+                if (md > bestMinD) { bestMinD = md; best = { x, y }; }
+            }
+            return best;
+        }
+
+        function resetIdle() {
+            state.idleTimer = 0;
+        }
+
+        function spawnRingFx(x, y, color = '#fde047', maxR = 64) {
+            state.ringsFx.push({ x, y, r: 10, maxR, color, life: 1.0 });
+        }
+
+        function spawnConfetti(x, y, count = 24, palette = null) {
+            const colors = palette || ['#fde047', '#f472b6', '#38bdf8', '#4ade80', '#fb923c', '#c084fc'];
+            for (let i = 0; i < count; i++) {
+                const a = Math.random() * Math.PI * 2;
+                const sp = 70 + Math.random() * 220;
+                state.particles.push({
+                    x, y,
+                    vx: Math.cos(a) * sp,
+                    vy: Math.sin(a) * sp,
+                    size: 4 + Math.random() * 7,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    life: 1.0,
+                    decay: 0.78 + Math.random() * 0.72,
+                    rot: Math.random() * Math.PI * 2,
+                    vRot: (Math.random() - 0.5) * 10
+                });
+            }
+        }
+
+        function addScore(pts, x, y, customText) {
+            const modeId = MODES[state.modeIndex].id;
+            state.score += pts;
+            state.perModeScore[modeId] = (state.perModeScore[modeId] || 0) + pts;
+            resetIdle();
+
+            document.getElementById('scoreValue').textContent = state.score;
+            const pill = document.getElementById('scorePill');
+            pill.classList.remove('pop');
+            void pill.offsetWidth;
+            pill.classList.add('pop');
+
+            const txt = customText || PRAISE[Math.floor(Math.random() * PRAISE.length)];
+            state.texts.push({
+                x: clamp(x, 90, state.width - 90),
+                y: clamp(y - 20, 90, state.height - 70),
+                text: txt,
+                life: 1.0,
+                vy: -44
+            });
+
+            // Celebracja co 10 gwiazdek!
+            const currentMilestone = Math.floor(state.score / 10);
+            if (currentMilestone > state.lastMilestone) {
+                state.lastMilestone = currentMilestone;
+                const total = currentMilestone * 10;
+                Sound.fanfare();
+                Haptics.win();
+                spawnConfetti(state.width * 0.35, state.height * 0.35, 36);
+                spawnConfetti(state.width * 0.65, state.height * 0.35, 36);
+                showToast(`🎉 Brawo! Masz już ${total} gwiazdek!`);
+            }
+
+            savePrefs();
+            if (hubDialog.open) renderHubCards();
+        }
+
+        function updateHeaderUI() {
+            const m = MODES[state.modeIndex];
+            document.getElementById('modeIcon').textContent = m.icon;
+            document.getElementById('modeName').textContent = m.name;
+            document.getElementById('modeCounter').textContent = `${state.modeIndex + 1}/${MODES.length}`;
+            document.getElementById('hintPill').textContent = formatHint(m.hint);
+            document.getElementById('scoreValue').textContent = state.score;
+        }
+
+        function updateButtonLabelsUI() {
+            const s = BUTTON_STYLES[state.btnStyle];
+            document.getElementById('hudBtnA').textContent = s.A;
+            document.getElementById('hudBtnB').textContent = s.B;
+            document.getElementById('hudBtnX').textContent = s.X;
+            document.getElementById('hudBtnY').textContent = s.Y;
+            document.getElementById('hudLT').textContent = s.LT;
+            document.getElementById('hudLB').textContent = s.LB;
+            document.getElementById('hudRB').textContent = s.RB;
+            document.getElementById('hudRT').textContent = s.RT;
+
+            document.getElementById('scMenu').textContent = s.Select;
+            document.getElementById('scLBRB').textContent = `${s.LB} / ${s.RB}`;
+            document.getElementById('scLTRT').textContent = `${s.LT} / ${s.RT}`;
+            document.getElementById('scComboLR').textContent = `${s.LB} + ${s.RB}`;
+            document.getElementById('scReset').textContent = `${s.LT} + ${s.RT} / ${s.Start}`;
+            document.getElementById('scFace').textContent = `${s.A} ${s.B} ${s.X} ${s.Y}`;
+
+            document.getElementById('hintPill').textContent = formatHint(MODES[state.modeIndex].hint);
+            updateHubMeta();
+        }
+
+        /* =========================================================
+           7. HUB 12 GIER (NATYWNY <dialog>, 100% OBSŁUGA PADEM)
+        ========================================================= */
+        function updateHubMeta() {
+            const s = BUTTON_STYLES[state.btnStyle];
+            document.getElementById('hubStyleBadge').textContent = `Pad: ${STYLE_NAMES[state.btnStyle]}`;
+            document.getElementById('hubSpeedBadge').textContent = SPEED_LABELS[state.speed];
+            document.getElementById('hubTotalStars').textContent = `⭐ ${state.score}`;
+
+            const footer = document.getElementById('hubFooter');
+            const hasNativeExit = !!(window.NativePad && typeof window.NativePad.exit === 'function');
+            const items = [
+                `<span class="hub-hint-item"><span class="kbd">${s.A}</span> Zagraj</span>`,
+                `<span class="hub-hint-item"><span class="kbd">${s.B}</span> Zamknij</span>`,
+                `<span class="hub-hint-item"><span class="kbd">${s.LB}/${s.RB}</span> Pad: ${STYLE_NAMES[state.btnStyle]}</span>`,
+                `<span class="hub-hint-item"><span class="kbd">${s.LT}/${s.RT}</span> Prędkość</span>`,
+                `<span class="hub-hint-item"><span class="kbd">${s.X}</span> Gałka: ${state.stick}</span>`,
+                `<span class="hub-hint-item"><span class="kbd">${s.Y}</span> Wibracje: ${Haptics.enabled ? 'Wł.' : 'Wył.'}</span>`
+            ];
+            if (hasNativeExit) {
+                items.push(`<span class="hub-hint-item"><span class="kbd">${s.Start}+${s.Select} (1s) / Pilot Back</span> Wyjdź</span>`);
+            }
+            footer.innerHTML = items.join('');
+        }
+
+        function renderHubCards() {
+            const grid = document.getElementById('hubGrid');
+            grid.innerHTML = '';
+            MODES.forEach((m, idx) => {
+                const card = document.createElement('button');
+                card.type = 'button';
+                card.className = 'hub-card';
+                if (idx === state.modeIndex) card.classList.add('active-mode');
+                if (idx === state.hubSelectedIdx) card.classList.add('selected');
+                const stars = state.perModeScore[m.id] || 0;
+                card.innerHTML =
+                    `<div class="hub-card-top">
+                        <span class="hub-card-icon">${m.icon}</span>
+                        <span class="hub-card-stars">⭐ ${stars}</span>
+                    </div>
+                    <div class="hub-card-name">${m.name}</div>
+                    <div class="hub-card-meta">
+                        <span class="skill-tag">${formatHint(m.skill)}</span>
+                        <span class="hub-card-num">${idx + 1}/${MODES.length}</span>
+                    </div>`;
+                card.addEventListener('click', () => {
+                    state.hubSelectedIdx = idx;
+                    closeHub('play');
+                    switchMode(idx, true);
+                });
+                card.addEventListener('pointerenter', () => {
+                    state.hubSelectedIdx = idx;
+                    syncHubSelection(false);
+                });
+                grid.appendChild(card);
+            });
+            updateHubMeta();
+        }
+
+        function syncHubSelection(scrollInto = true) {
+            const cards = document.querySelectorAll('#hubGrid .hub-card');
+            cards.forEach((c, i) => {
+                const sel = i === state.hubSelectedIdx;
+                c.classList.toggle('selected', sel);
+                if (sel && scrollInto) {
+                    c.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                    c.focus({ preventScroll: true });
+                }
+            });
+        }
+
+        function hubColumns() {
+            const w = window.innerWidth;
+            if (w <= 640) return 2;
+            if (w <= 900) return 3;
+            return 4;
+        }
+
+        function openHub() {
+            closeSettingsPopover();
+            if (hubDialog.open) return;
+            state.hubSelectedIdx = state.modeIndex;
+            state.hubPrevDir = null;
+            state.hubNavRepeatTimer = 0;
+            renderHubCards();
+            hubDialog.showModal();
+            syncHubSelection(true);
+            Sound.ui();
+        }
+
+        function closeHub(val = '') {
+            if (!hubDialog.open) return;
+            hubDialog.close(val);
+        }
+
+        function toggleHub() {
+            if (hubDialog.open) closeHub('');
+            else openHub();
+        }
+
+        hubDialog.addEventListener('close', () => {
+            hubDialog.returnValue = '';
+        });
+
+        // Fallback light-dismiss dla przeglądarek/WebView bez dialog closedBy
+        if (!('closedBy' in HTMLDialogElement.prototype)) {
+            let pressedOutside = false;
+            const isOutside = (e) => {
+                const r = hubDialog.getBoundingClientRect();
+                return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+            };
+            hubDialog.addEventListener('pointerdown', (e) => { pressedOutside = isOutside(e); });
+            hubDialog.addEventListener('pointerup', (e) => { if (pressedOutside && isOutside(e)) closeHub(''); });
+        }
+
+        function moveHubSelection(dir) {
+            const cols = hubColumns();
+            const n = MODES.length;
+            let idx = state.hubSelectedIdx;
+            if (dir === 'left') idx = (idx - 1 + n) % n;
+            else if (dir === 'right') idx = (idx + 1) % n;
+            else if (dir === 'up') idx = (idx - cols + n) % n;
+            else if (dir === 'down') idx = (idx + cols) % n;
+            if (idx !== state.hubSelectedIdx) {
+                state.hubSelectedIdx = idx;
+                syncHubSelection(true);
+                Sound.ui();
+            }
+        }
+
+        function handleHubInput(dt) {
+            let dir = null;
+            if (state.dpad.left || state.lx < -0.55 || state.rx < -0.55) dir = 'left';
+            else if (state.dpad.right || state.lx > 0.55 || state.rx > 0.55) dir = 'right';
+            else if (state.dpad.up || state.ly < -0.55 || state.ry < -0.55) dir = 'up';
+            else if (state.dpad.down || state.ly > 0.55 || state.ry > 0.55) dir = 'down';
+
+            if (dir) {
+                if (dir !== state.hubPrevDir) {
+                    moveHubSelection(dir);
+                    state.hubPrevDir = dir;
+                    state.hubNavRepeatTimer = 0.34;
+                } else {
+                    state.hubNavRepeatTimer -= dt;
+                    if (state.hubNavRepeatTimer <= 0) {
+                        moveHubSelection(dir);
+                        state.hubNavRepeatTimer = 0.14;
+                    }
+                }
+            } else {
+                state.hubPrevDir = null;
+            }
+
+            if (justPressed('A')) {
+                const targetIdx = state.hubSelectedIdx;
+                closeHub('play');
+                switchMode(targetIdx, true);
+                return;
+            }
+            if (justPressed('B') || justPressed('Select')) {
+                closeHub('');
+                Sound.ui();
+                return;
+            }
+            if (justPressed('LB')) {
+                cycleButtonStyle(-1);
+                renderHubCards();
+            } else if (justPressed('RB')) {
+                cycleButtonStyle(1);
+                renderHubCards();
+            }
+            if (justPressed('LT')) {
+                stepSpeed(-1);
+                updateHubMeta();
+            } else if (justPressed('RT')) {
+                stepSpeed(1);
+                updateHubMeta();
+            }
+            if (justPressed('X')) {
+                setStick(state.stick === 'L' ? 'R' : 'L', true);
+                updateHubMeta();
+            }
+            if (justPressed('Y')) {
+                setHaptics(!Haptics.enabled, true);
+                updateHubMeta();
+            }
+            if (justPressed('HudToggle')) {
+                toggleHudCollapse();
+            }
+        }
+
+        function closeSettingsPopover() {
+            document.getElementById('settingsPopover').classList.remove('open');
+            document.getElementById('settingsBtn').setAttribute('aria-expanded', 'false');
+        }
+
+        /* =========================================================
+           8. RESIZE I TŁO KOSMICZNE
+        ========================================================= */
+        function resize() {
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            state.width = window.innerWidth;
+            state.height = window.innerHeight;
+            canvas.width = Math.floor(state.width * dpr);
+            canvas.height = Math.floor(state.height * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            state.p1.x = clamp(state.p1.x, 40, state.width - 40);
+            state.p1.y = clamp(state.p1.y, 70, state.height - 40);
+            state.p2.x = clamp(state.p2.x, 40, state.width - 40);
+            state.p2.y = clamp(state.p2.y, 70, state.height - 40);
+
+            state.bgStars = [];
+            const count = Math.min(140, Math.floor((state.width * state.height) / 14500));
+            for (let i = 0; i < count; i++) {
+                state.bgStars.push({
+                    x: Math.random() * state.width,
+                    y: Math.random() * state.height,
+                    r: 0.7 + Math.random() * 1.9,
+                    a: 0.18 + Math.random() * 0.52,
+                    sp: 0.8 + Math.random() * 2.0
+                });
+            }
+
+            const id = MODES[state.modeIndex].id;
+            if (id === 'path') initPath();
+            else if (id === 'trace') initTrace(false);
+            else if (id === 'magnet') initMagnet();
+            else if (id === 'bakery') initBakery(false);
+            else if (id === 'mermaid') initMermaid();
+        }
+
+        /* =========================================================
+           9. INICJALIZACJA 12 TRYBÓW GIER
+        ========================================================= */
+        function switchMode(idx, announce = false) {
+            state.modeIndex = (idx + MODES.length) % MODES.length;
+            state.beams = [];
+            state.ringsFx = [];
+            state.p1.dashTimer = 0;
+            resetIdle();
+            updateHeaderUI();
+
+            const id = MODES[state.modeIndex].id;
+            if (id === 'stars') initStars();
+            else if (id === 'path') initPath();
+            else if (id === 'balloons') initBalloons();
+            else if (id === 'trace') initTrace(true);
+            else if (id === 'dual') initDual();
+            else if (id === 'magnet') initMagnet();
+            else if (id === 'buttons') initButtons();
+            else if (id === 'pinata') initPinata();
+            else if (id === 'unicorn') initUnicorn();
+            else if (id === 'bakery') initBakery(false);
+            else if (id === 'kitten') initKitten();
+            else if (id === 'mermaid') initMermaid();
+
+            if (announce) {
+                Sound.ui();
+                showToast(`${MODES[state.modeIndex].icon} ${MODES[state.modeIndex].name}`);
+            }
+        }
+
+        // 1. ŁAP GWIAZDKI
+        function initStars() {
+            state.stars = [];
+            state.p1.x = state.width / 2;
+            state.p1.y = state.height / 2;
+            for (let i = 0; i < 3; i++) spawnStar();
+        }
+        function spawnStar() {
+            const avoid = [{ x: state.p1.x, y: state.p1.y }, ...state.stars];
+            const pt = randomSafePoint(avoid, 125);
+            const colors = ['#fde047', '#38bdf8', '#f472b6', '#4ade80', '#fb923c'];
+            state.stars.push({ x: pt.x, y: pt.y, r: 26, color: colors[Math.floor(Math.random() * colors.length)], phase: Math.random() * 6, scale: 0.1 });
+        }
+
+        // 2. KOSMICZNA ŚCIEŻKA
+        function initPath() {
+            const p = state.path;
+            p.pts = []; p.cps = []; p.trail = []; p.next = 0; p.done = false; p.timer = 0;
+            const marginX = Math.max(85, state.width * 0.1);
+            const startX = marginX, endX = state.width - marginX;
+            const cy = state.height * 0.52;
+            const amp = Math.min((state.height - 230) * 0.34, 155);
+            const waves = 1.4 + Math.random() * 0.9;
+            const phase = Math.random() * Math.PI * 2;
+            const segs = 60;
+            for (let i = 0; i <= segs; i++) {
+                const t = i / segs;
+                p.pts.push({ x: startX + (endX - startX) * t, y: cy + Math.sin(t * Math.PI * waves + phase) * amp });
+            }
+            state.p1.x = p.pts[0].x;
+            state.p1.y = p.pts[0].y;
+            state.p1.angle = 0;
+
+            for (let i = 1; i <= 5; i++) {
+                const pt = p.pts[Math.floor((i / 5) * segs)];
+                p.cps.push({ x: pt.x, y: pt.y, reached: false, finish: i === 5 });
+            }
+        }
+
+        // 3. CELUJ W BALONY
+        function initBalloons() {
+            state.balloons = [];
+            state.p1.x = state.width / 2;
+            state.p1.y = state.height / 2;
+            for (let i = 0; i < 6; i++) spawnBalloon(true);
+        }
+        function spawnBalloon(randY) {
+            const pal = [
+                { c: '#f43f5e', l: '#fda4af' }, { c: '#3b82f6', l: '#93c5fd' },
+                { c: '#10b981', l: '#6ee7b7' }, { c: '#f59e0b', l: '#fcd34d' },
+                { c: '#a855f7', l: '#d8b4fe' }, { c: '#ec4899', l: '#f9a8d4' }
+            ];
+            const col = pal[Math.floor(Math.random() * pal.length)];
+            const r = 34 + Math.random() * 10;
+            const pt = randomSafePoint(state.balloons, 95);
+            state.balloons.push({
+                x: pt.x,
+                y: randY ? pt.y : (state.height + r + 20),
+                r, vy: -(26 + Math.random() * 24),
+                swayA: 14 + Math.random() * 16, swayS: 1.2 + Math.random(), phase: Math.random() * 6,
+                color: col.c, light: col.l, lock: 0
+            });
+        }
+
+        // 4. RYSOWANIE PO ŚLADZIE (6 kształtów)
+        const SHAPES = ['Koło', 'Kwadrat', 'Trójkąt', 'Gwiazda', 'Serce', 'Ósemka'];
+        function initTrace(advance = false) {
+            const tr = state.trace;
+            if (advance) tr.shapeIdx = (tr.shapeIdx + 1) % SHAPES.length;
+            tr.shapeName = SHAPES[tr.shapeIdx];
+            tr.pts = []; tr.drawn = []; tr.next = 0; tr.done = false; tr.timer = 0;
+
+            const cx = state.width / 2;
+            const cy = state.height * 0.54;
+            const R = Math.min(state.width, state.height - 200) * 0.30;
+            const N = 22;
+
+            if (tr.shapeName === 'Koło') {
+                for (let i = 0; i <= N; i++) {
+                    const a = (i / N) * Math.PI * 2 - Math.PI / 2;
+                    tr.pts.push({ x: cx + Math.cos(a) * R, y: cy + Math.sin(a) * R });
+                }
+            } else if (tr.shapeName === 'Kwadrat') {
+                interpolatePoly([
+                    { x: cx - R, y: cy - R }, { x: cx + R, y: cy - R },
+                    { x: cx + R, y: cy + R }, { x: cx - R, y: cy + R }, { x: cx - R, y: cy - R }
+                ], 5, tr.pts);
+            } else if (tr.shapeName === 'Trójkąt') {
+                interpolatePoly([
+                    { x: cx, y: cy - R * 1.08 }, { x: cx + R * 1.08, y: cy + R * 0.82 },
+                    { x: cx - R * 1.08, y: cy + R * 0.82 }, { x: cx, y: cy - R * 1.08 }
+                ], 6, tr.pts);
+            } else if (tr.shapeName === 'Gwiazda') {
+                const corners = [];
+                for (let i = 0; i <= 10; i++) {
+                    const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
+                    const rad = i % 2 === 0 ? R * 1.1 : R * 0.48;
+                    corners.push({ x: cx + Math.cos(a) * rad, y: cy + Math.sin(a) * rad });
+                }
+                interpolatePoly(corners, 2, tr.pts);
+            } else if (tr.shapeName === 'Serce') {
+                for (let i = 0; i <= 24; i++) {
+                    const t = (i / 24) * Math.PI * 2;
+                    const x = 16 * Math.pow(Math.sin(t), 3);
+                    const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+                    tr.pts.push({ x: cx + x * (R / 15), y: cy + y * (R / 15) });
+                }
+            } else {
+                for (let i = 0; i <= 26; i++) {
+                    const t = (i / 26) * Math.PI * 2;
+                    tr.pts.push({ x: cx + Math.sin(t) * R * 1.12, y: cy + Math.sin(t * 2) * R * 0.62 });
+                }
+            }
+            state.p1.x = tr.pts[0].x;
+            state.p1.y = tr.pts[0].y;
+        }
+        function interpolatePoly(corners, stepsPerEdge, out) {
+            for (let i = 0; i < corners.length - 1; i++) {
+                const a = corners[i], b = corners[i + 1];
+                for (let s = 0; s < stepsPerEdge; s++) {
+                    const t = s / stepsPerEdge;
+                    out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+                }
+            }
+            out.push(corners[corners.length - 1]);
+        }
+
+        // 5. DWIE GAŁKI
+        function initDual() {
+            state.p1.x = state.width * 0.28;
+            state.p1.y = state.height * 0.5;
+            state.p2.x = state.width * 0.72;
+            state.p2.y = state.height * 0.5;
+            spawnDualTarget('blue');
+            spawnDualTarget('orange');
+        }
+        function spawnDualTarget(which) {
+            const r = safeRect();
+            const hud = hudExclusionRect();
+            const halfW = (r.right - r.left) / 2;
+            let x, y;
+            for (let t = 0; t < 25; t++) {
+                x = which === 'blue'
+                    ? r.left + Math.random() * Math.max(40, halfW - 36)
+                    : r.left + halfW + 36 + Math.random() * Math.max(40, halfW - 44);
+                y = r.top + Math.random() * Math.max(40, r.bottom - r.top);
+                if (x > hud.left && y > hud.top) continue;
+                const player = which === 'blue' ? state.p1 : state.p2;
+                if (Math.hypot(x - player.x, y - player.y) >= 110) break;
+            }
+            if (which === 'blue') state.dual.blueTarget = { x, y, r: 28, phase: 0 };
+            else state.dual.orangeTarget = { x, y, r: 28, phase: 2 };
+        }
+
+        // 6. MAGICZNY MAGNES
+        function initMagnet() {
+            const m = state.magnet;
+            m.heldItem = null;
+            m.items = [];
+            state.p1.x = state.width / 2;
+            state.p1.y = state.height * 0.44;
+
+            const basketY = state.height - (state.tvMode ? 140 : 122);
+            const cx = state.width / 2 - (state.tvMode ? 40 : 28);
+            const spread = Math.min(220, (state.width - 280) * 0.34);
+            m.baskets = [
+                { id: 'blue',  x: cx - spread, y: basketY, r: 46, color: '#38bdf8', label: '💎' },
+                { id: 'pink',  x: cx,          y: basketY, r: 46, color: '#f472b6', label: '💖' },
+                { id: 'green', x: cx + spread, y: basketY, r: 46, color: '#4ade80', label: '🍀' }
+            ];
+            for (let i = 0; i < 4; i++) spawnMagnetItem();
+        }
+        function spawnMagnetItem() {
+            const b = state.magnet.baskets[Math.floor(Math.random() * state.magnet.baskets.length)];
+            const r = safeRect();
+            const upperBottom = Math.max(r.top + 80, state.height * 0.50);
+            let x = state.width / 2, y = r.top + 40;
+            for (let t = 0; t < 30; t++) {
+                x = r.left + 30 + Math.random() * Math.max(60, r.right - r.left - 60);
+                y = r.top + 20 + Math.random() * Math.max(40, upperBottom - r.top);
+                let ok = true;
+                for (const it of state.magnet.items) {
+                    if (Math.hypot(x - it.x, y - it.y) < 76) { ok = false; break; }
+                }
+                if (ok) break;
+            }
+            state.magnet.items.push({
+                x, y, homeX: x, homeY: y, r: 23, basketId: b.id, color: b.color, emoji: b.label, phase: Math.random() * 6, returning: false
+            });
+        }
+
+        // 7. KOLOROWE PRZYCISKI
+        function initButtons() {
+            state.buttons.bubbles = [];
+            state.p1.x = state.width / 2;
+            state.p1.y = state.height / 2;
+            for (let i = 0; i < 4; i++) spawnButtonBubble();
+        }
+        function spawnButtonBubble() {
+            const types = ['A', 'B', 'X', 'Y'];
+            const type = types[Math.floor(Math.random() * types.length)];
+            const avoid = [{ x: state.p1.x, y: state.p1.y }, ...state.buttons.bubbles];
+            const pt = randomSafePoint(avoid, 115);
+            state.buttons.bubbles.push({
+                x: pt.x, y: pt.y, r: 36, type,
+                phase: Math.random() * 6, wobble: 0, scale: 0.1
+            });
+        }
+
+        // 8. TURBO PINIATY
+        function initPinata() {
+            state.pinata.pinatas = [];
+            state.pinata.rings = [];
+            state.p1.x = state.width / 2;
+            state.p1.y = state.height / 2;
+            for (let i = 0; i < 3; i++) spawnPinataObj();
+            for (let i = 0; i < 2; i++) spawnRingObj();
+        }
+        function spawnPinataObj() {
+            const avoid = [{ x: state.p1.x, y: state.p1.y }, ...state.pinata.pinatas];
+            const pt = randomSafePoint(avoid, 125);
+            const emojis = ['🪅', '🎁', '🦄', '👾'];
+            state.pinata.pinatas.push({
+                x: pt.x, y: pt.y, r: 34,
+                vx: (Math.random() - 0.5) * 45, vy: (Math.random() - 0.5) * 45,
+                emoji: emojis[Math.floor(Math.random() * emojis.length)],
+                phase: Math.random() * 6
+            });
+        }
+        function spawnRingObj() {
+            const avoid = [{ x: state.p1.x, y: state.p1.y }, ...state.pinata.rings];
+            const pt = randomSafePoint(avoid, 120);
+            state.pinata.rings.push({ x: pt.x, y: pt.y, r: 40, phase: Math.random() * 6 });
+        }
+
+        // 9. OGRÓD JEDNOROŻCA
+        function initUnicorn() {
+            const u = state.unicorn;
+            u.buds = []; u.butterflies = []; u.done = false; u.timer = 0;
+            state.p1.x = state.width / 2;
+            state.p1.y = state.height * 0.45;
+            const flowers = ['🌹', '🌷', '🌼', '🌺', '🌸', '🌻'];
+            const colors = ['#f472b6', '#c084fc', '#fb7185', '#facc15', '#38bdf8', '#4ade80'];
+            for (let i = 0; i < 6; i++) {
+                const avoid = [{ x: state.p1.x, y: state.p1.y }, ...u.buds];
+                const pt = randomSafePoint(avoid, 115);
+                u.buds.push({
+                    x: pt.x, y: pt.y, r: 32, bloomed: false, progress: 0,
+                    emoji: flowers[i % flowers.length], color: colors[i % colors.length], phase: Math.random() * 6
+                });
+            }
+            for (let i = 0; i < 3; i++) {
+                u.butterflies.push({
+                    x: 80 + Math.random() * Math.max(80, state.width - 160),
+                    y: 120 + Math.random() * Math.max(80, state.height - 260),
+                    vx: (Math.random() - 0.5) * 60, vy: (Math.random() - 0.5) * 40, phase: Math.random() * 6
+                });
+            }
+        }
+
+        // 10. CUKIERNIA KSIĘŻNICZKI
+        const CAKE_FLAVORS = [
+            { name: 'Truskawkowy', frosting: '#f9a8d4', light: '#fce7f3', cup: '#f472b6' },
+            { name: 'Jagodowy',    frosting: '#c4b5fd', light: '#ede9fe', cup: '#a78bfa' },
+            { name: 'Miętowy',     frosting: '#6ee7b7', light: '#d1fae5', cup: '#34d399' },
+            { name: 'Waniliowy',   frosting: '#fde68a', light: '#fef9c3', cup: '#fbbf24' }
+        ];
+        const TOPPING_MAP = { A: '🍓', B: '🌸', X: '⭐', Y: '💖' };
+        function initBakery(nextFlavor = false) {
+            const bk = state.bakery;
+            if (nextFlavor) bk.flavorIdx = (bk.flavorIdx + 1) % CAKE_FLAVORS.length;
+            bk.done = false; bk.timer = 0; bk.spots = [];
+            const cx = state.width / 2;
+            const cy = state.height * 0.56;
+            const scale = clamp(Math.min(state.width, state.height) / 660, 0.72, 1.35);
+            const offsets = [
+                { dx: 0, dy: -115 }, { dx: -75, dy: -65 }, { dx: 75, dy: -65 },
+                { dx: -105, dy: -5 }, { dx: 0, dy: -15 }, { dx: 105, dy: -5 }
+            ];
+            const keysList = ['A', 'B', 'X', 'Y'];
+            offsets.forEach((o, i) => {
+                bk.spots.push({
+                    x: cx + o.dx * scale,
+                    y: cy + o.dy * scale,
+                    type: keysList[i % keysList.length],
+                    done: false, wobble: 0, phase: i
+                });
+            });
+            state.p1.x = cx;
+            state.p1.y = clamp(cy + 125 * scale, 120, state.height - 95);
+        }
+
+        // 11. KOCI DOMEK
+        function initKitten() {
+            const k = state.kitten;
+            k.x = state.width * 0.5; k.y = state.height * 0.52;
+            pickKittenWaypoint();
+            pickKittenDesire();
+            k.happyTimer = 0;
+            state.p1.x = state.width * 0.34; state.p1.y = state.height * 0.52;
+        }
+        function pickKittenWaypoint() {
+            const pt = randomSafePoint([{ x: state.kitten.x, y: state.kitten.y }], 140);
+            state.kitten.tx = pt.x; state.kitten.ty = pt.y;
+        }
+        function pickKittenDesire() {
+            const list = ['A', 'B', 'X'];
+            state.kitten.desire = list[Math.floor(Math.random() * list.length)];
+        }
+
+        // 12. SYRENKA I PERŁY (BEZPIECZNE ODSTĘPY OD HUD I DOŁU EKRANU)
+        function initMermaid() {
+            const mr = state.mermaid;
+            mr.shells = []; mr.bubbles = []; mr.done = false; mr.timer = 0;
+            state.p1.x = state.width / 2;
+            state.p1.y = state.height * 0.36;
+            const pearlCols = ['#f472b6', '#c084fc', '#fde047', '#38bdf8', '#fb7185'];
+            const count = 5;
+            const hud = hudExclusionRect();
+            const leftMargin = state.tvMode ? 110 : 84;
+            const rightClear = Math.max(leftMargin, (state.width - hud.left) + 28);
+            const span = Math.max(180, state.width - leftMargin - rightClear);
+            for (let i = 0; i < count; i++) {
+                mr.shells.push({
+                    x: leftMargin + (span / (count - 1)) * i,
+                    y: state.height - (state.tvMode ? 152 : 138) - (i % 2) * 46,
+                    r: 36, opened: false, progress: 0,
+                    pearlColor: pearlCols[i % pearlCols.length], phase: i * 1.3
+                });
+            }
+            for (let i = 0; i < 18; i++) {
+                mr.bubbles.push({
+                    x: Math.random() * state.width, y: Math.random() * state.height,
+                    r: 3 + Math.random() * 8, vy: 20 + Math.random() * 35
+                });
+            }
+        }
+
+        /* =========================================================
+           10. ODCZYT WEJŚĆ (GAMEPAD API + D-PAD + KLAWIATURA + MYSZ)
+        ========================================================= */
+        function applyDeadzone(val) {
+            if (Math.abs(val) < DEADZONE) return 0;
+            return Math.sign(val) * ((Math.abs(val) - DEADZONE) / (1 - DEADZONE));
+        }
+
+        function justPressed(name) {
+            return state.btn[name] && !state.prevBtn[name];
+        }
+
+        function detectGamepadStyle(gpId) {
+            if (!gpId) return null;
+            const id = gpId.toLowerCase();
+            if (/nintendo|switch|joy-?con|pro controller|057e|snes|nes\b/.test(id)) return 'nintendo';
+            if (/playstation|dualshock|dualsense|sony|054c|ps3|ps4|ps5|wireless controller/.test(id)) return 'ps';
+            if (/xbox|xinput|microsoft|045e|360/.test(id)) return 'xbox';
+            return null;
+        }
+
+        function readInputs(dt) {
+            for (const k in state.btn) state.prevBtn[k] = state.btn[k];
+
+            let connected = false;
+            let padId = '';
+            let lx = 0, ly = 0, rx = 0, ry = 0;
+            let rawA = false, rawB = false, rawX = false, rawY = false;
+            let rawLB = false, rawRB = false, rawLT = false, rawRT = false;
+            let rawStart = false, rawSelect = false;
+            let rawDpUp = false, rawDpDown = false, rawDpLeft = false, rawDpRight = false;
+            let hasNativePad = false;
+
+            if (window.NativePad && typeof window.NativePad.poll === 'function') {
+                hasNativePad = true;
+                try {
+                    const snap = String(window.NativePad.poll() || '');
+                    const parts = snap.split('|');
+                    if (parts.length >= 4) {
+                        connected = parts[0] === '1';
+                        const axes = parts[1].split(',');
+                        const flags = parseInt(parts[2], 10) || 0;
+                        padId = parts.slice(3).join('|');
+                        lx = applyDeadzone(parseFloat(axes[0]) || 0);
+                        ly = applyDeadzone(parseFloat(axes[1]) || 0);
+                        rx = applyDeadzone(parseFloat(axes[2]) || 0);
+                        ry = applyDeadzone(parseFloat(axes[3]) || 0);
+                        const ltVal = parseFloat(axes[4]) || 0;
+                        const rtVal = parseFloat(axes[5]) || 0;
+
+                        rawDpUp    = (flags & 0x0001) !== 0;
+                        rawDpDown  = (flags & 0x0002) !== 0;
+                        rawDpLeft  = (flags & 0x0004) !== 0;
+                        rawDpRight = (flags & 0x0008) !== 0;
+                        rawStart   = (flags & 0x0010) !== 0;
+                        rawSelect  = (flags & 0x0020) !== 0;
+                        rawLB      = (flags & 0x0100) !== 0;
+                        rawRB      = (flags & 0x0200) !== 0;
+                        rawLT      = ltVal > 0.35;
+                        rawRT      = rtVal > 0.35;
+                        rawA       = (flags & 0x1000) !== 0;
+                        rawB       = (flags & 0x2000) !== 0;
+                        rawX       = (flags & 0x4000) !== 0;
+                        rawY       = (flags & 0x8000) !== 0;
+                    }
+                } catch { /* Fallback poniżej gdyby mostek zawiódł */ }
+                Haptics.activeGp = null;
+            } else {
+                let gp = null;
+                if (navigator.getGamepads) {
+                    const pads = navigator.getGamepads();
+                    for (let i = 0; i < pads.length; i++) {
+                        if (pads[i] && pads[i].connected) { gp = pads[i]; break; }
+                    }
+                }
+                Haptics.activeGp = gp;
+                connected = !!gp;
+                padId = gp ? gp.id : '';
+                const gpBtn = (i) => !!(gp && gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.35));
+                if (gp) {
+                    lx = applyDeadzone(gp.axes[0] || 0);
+                    ly = applyDeadzone(gp.axes[1] || 0);
+                    rx = applyDeadzone(gp.axes[2] || 0);
+                    ry = applyDeadzone(gp.axes[3] || 0);
+                    rawA = gpBtn(0); rawB = gpBtn(1); rawX = gpBtn(2); rawY = gpBtn(3);
+                    rawLB = gpBtn(4); rawRB = gpBtn(5); rawLT = gpBtn(6); rawRT = gpBtn(7);
+                    rawSelect = gpBtn(8); rawStart = gpBtn(9);
+                    rawDpUp = gpBtn(12); rawDpDown = gpBtn(13); rawDpLeft = gpBtn(14); rawDpRight = gpBtn(15);
+                }
+            }
+
+            if (connected !== state.gamepadConnected) {
+                state.gamepadConnected = connected;
+                document.getElementById('padDot').classList.toggle('connected', connected);
+                if (!connected) {
+                    state.lastGamepadId = '';
+                    document.getElementById('padText').textContent = 'Pad';
+                }
+            }
+
+            if (connected && padId !== state.lastGamepadId) {
+                state.lastGamepadId = padId;
+                const detected = detectGamepadStyle(padId);
+                if (detected) {
+                    setButtonStyle(detected, false);
+                    document.getElementById('padText').textContent = STYLE_NAMES[detected];
+                    showToast(`🎮 Wykryto pad: ${STYLE_NAMES[detected]}`);
+                } else {
+                    document.getElementById('padText').textContent = 'Pad OK';
+                    showToast('🎮 Kontroler podłączony!');
+                }
+            }
+
+            // Krzyżak D-pad (pada lub strzałki klawiatury/pilota TV w Hubie)
+            const dpUp    = rawDpUp    || (hubDialog.open && !!keys['ArrowUp']);
+            const dpDown  = rawDpDown  || (hubDialog.open && !!keys['ArrowDown']);
+            const dpLeft  = rawDpLeft  || (hubDialog.open && !!keys['ArrowLeft']);
+            const dpRight = rawDpRight || (hubDialog.open && !!keys['ArrowRight']);
+            state.dpad.up = dpUp; state.dpad.down = dpDown; state.dpad.left = dpLeft; state.dpad.right = dpRight;
+
+            // Klawiatura: WASD i Strzałki
+            const id = MODES[state.modeIndex].id;
+            const kLX = (keys['KeyD'] ? 1 : 0) - (keys['KeyA'] ? 1 : 0);
+            const kLY = (keys['KeyS'] ? 1 : 0) - (keys['KeyW'] ? 1 : 0);
+            const kRX = (keys['ArrowRight'] ? 1 : 0) - (keys['ArrowLeft'] ? 1 : 0);
+            const kRY = (keys['ArrowDown'] ? 1 : 0) - (keys['ArrowUp'] ? 1 : 0);
+            const dpX = (rawDpRight ? 1 : 0) - (rawDpLeft ? 1 : 0);
+            const dpY = (rawDpDown ? 1 : 0) - (rawDpUp ? 1 : 0);
+
+            if (!hubDialog.open) {
+                if (id === 'dual') {
+                    if (kLX || kLY) { lx = kLX; ly = kLY; }
+                    else if (!lx && !ly && (dpX || dpY)) { lx = dpX; ly = dpY; }
+                    if (kRX || kRY) { rx = kRX; ry = kRY; }
+                } else {
+                    const kx = kLX || kRX || dpX;
+                    const ky = kLY || kRY || dpY;
+                    if (kx || ky) {
+                        if (state.stick === 'L') { lx = kx; ly = ky; }
+                        else { rx = kx; ry = ky; }
+                    }
+                }
+            }
+
+            const lm = Math.hypot(lx, ly);
+            if (lm > 1) { lx /= lm; ly /= lm; }
+            const rm = Math.hypot(rx, ry);
+            if (rm > 1) { rx /= rm; ry /= rm; }
+            state.lx = lx; state.ly = ly; state.rx = rx; state.ry = ry;
+
+            let mx = state.stick === 'L' ? lx : rx;
+            let my = state.stick === 'L' ? ly : ry;
+
+            // Zapasowe sterowanie myszką / dotykiem
+            if (!hubDialog.open && pointer.active && mx === 0 && my === 0 && id !== 'dual') {
+                const dx = pointer.x - state.p1.x;
+                const dy = pointer.y - state.p1.y;
+                const dist = Math.hypot(dx, dy);
+                if (dist > 8) {
+                    const f = Math.min(1, dist / 60);
+                    mx = (dx / dist) * f;
+                    my = (dy / dist) * f;
+                }
+            }
+            state.mainX = mx;
+            state.mainY = my;
+
+            // Odczyt przycisków (pad + klawiatura)
+            state.btn.A = rawA || !!keys['Space'] || !!keys['Digit1'] || !!keys['KeyZ'] || (hubDialog.open && !!keys['Enter']) || (!hubDialog.open && id === 'magnet' && pointer.down) || (!hubDialog.open && pointer.justClicked);
+            state.btn.B = rawB || !!keys['ShiftLeft'] || !!keys['ShiftRight'] || !!keys['Digit2'] || !!keys['KeyX'];
+            state.btn.X = rawX || !!keys['Digit3'] || !!keys['KeyC'];
+            state.btn.Y = rawY || !!keys['Digit4'] || !!keys['KeyV'];
+            state.btn.LB = rawLB || !!keys['KeyQ'];
+            state.btn.RB = rawRB || !!keys['KeyE'];
+            state.btn.LT = rawLT || !!keys['BracketLeft'];
+            state.btn.RT = rawRT || !!keys['BracketRight'];
+            state.btn.Select = rawSelect || !!keys['KeyM'];
+            state.btn.Start = rawStart || !!keys['KeyR'];
+            state.btn.HudToggle = !!keys['KeyH'];
+
+            pointer.justClicked = false;
+
+            // Odblokuj Web Audio oraz Wake Lock na pierwszym wciśnięciu dowolnego przycisku pada
+            if ((connected || hasNativePad) && (state.btn.A || state.btn.B || state.btn.X || state.btn.Y || state.btn.Start || state.btn.Select || state.btn.LB || state.btn.RB)) {
+                Sound.init();
+                requestWakeLock();
+            }
+
+            // Jeśli Hub 12 gier jest otwarty — przejmij nawigację
+            if (hubDialog.open) {
+                handleHubInput(dt);
+                updateLiveHud();
+                return;
+            }
+
+            // Globalne skróty w grze
+            if (justPressed('Select')) {
+                openHub();
+                updateLiveHud();
+                return;
+            }
+
+            if (state.btn.LB && state.btn.RB) {
+                if (!state.comboLock.lbrb) {
+                    state.comboLock.lbrb = true;
+                    setStick(state.stick === 'L' ? 'R' : 'L', true);
+                }
+            } else {
+                if (!state.comboLock.lbrb) {
+                    if (justPressed('LB')) switchMode(state.modeIndex - 1, true);
+                    else if (justPressed('RB')) switchMode(state.modeIndex + 1, true);
+                }
+                if (!state.btn.LB && !state.btn.RB) state.comboLock.lbrb = false;
+            }
+
+            if (state.btn.LT && state.btn.RT) {
+                if (!state.comboLock.ltrt) {
+                    state.comboLock.ltrt = true;
+                    switchMode(state.modeIndex, false);
+                    Sound.ui();
+                    showToast('↻ Nowa plansza!');
+                }
+            } else {
+                if (!state.comboLock.ltrt) {
+                    if (justPressed('LT')) stepSpeed(-1);
+                    else if (justPressed('RT')) stepSpeed(1);
+                }
+                if (!state.btn.LT && !state.btn.RT) state.comboLock.ltrt = false;
+            }
+
+            if (justPressed('Start')) {
+                switchMode(state.modeIndex, false);
+                Sound.ui();
+                showToast('↻ Nowa plansza!');
+            }
+            if (justPressed('HudToggle')) {
+                toggleHudCollapse();
+            }
+
+            updateLiveHud();
+        }
+
+        function updateLiveHud() {
+            const maxOff = state.tvMode ? 13 : 11;
+            document.getElementById('hudStickL').style.transform = `translate(${state.lx * maxOff}px, ${state.ly * maxOff}px)`;
+            document.getElementById('hudStickR').style.transform = `translate(${state.rx * maxOff}px, ${state.ry * maxOff}px)`;
+
+            document.getElementById('hudDpUp').classList.toggle('active', state.dpad.up);
+            document.getElementById('hudDpDown').classList.toggle('active', state.dpad.down);
+            document.getElementById('hudDpLeft').classList.toggle('active', state.dpad.left);
+            document.getElementById('hudDpRight').classList.toggle('active', state.dpad.right);
+
+            document.getElementById('hudLT').classList.toggle('active', state.btn.LT);
+            document.getElementById('hudLB').classList.toggle('active', state.btn.LB);
+            document.getElementById('hudRB').classList.toggle('active', state.btn.RB);
+            document.getElementById('hudRT').classList.toggle('active', state.btn.RT);
+            document.getElementById('hudBtnA').classList.toggle('active', state.btn.A);
+            document.getElementById('hudBtnB').classList.toggle('active', state.btn.B);
+            document.getElementById('hudBtnX').classList.toggle('active', state.btn.X);
+            document.getElementById('hudBtnY').classList.toggle('active', state.btn.Y);
+        }
+
+        /* =========================================================
+           11. AKTUALIZACJA LOGIKI GRY
+        ========================================================= */
+        function update(dt, time) {
+            readInputs(dt);
+            if (hubDialog.open) return;
+
+            state.idleTimer += dt;
+            if (state.crosshairPulse > 0) state.crosshairPulse = Math.max(0, state.crosshairPulse - dt * 4);
+
+            const id = MODES[state.modeIndex].id;
+            const spd = SPEEDS[state.speed];
+            const minTop = (state.tvMode ? 90 : 72);
+
+            if (id !== 'dual') {
+                let vx = state.mainX * spd;
+                let vy = state.mainY * spd;
+                if ((id === 'pinata' || id === 'unicorn' || id === 'mermaid') && state.p1.dashTimer > 0) {
+                    state.p1.dashTimer -= dt;
+                    vx = state.p1.dashDx * (spd * 2.5);
+                    vy = state.p1.dashDy * (spd * 2.5);
+                    if (Math.random() < 0.85) {
+                        const cols = id === 'mermaid'
+                            ? ['#7dd3fc', '#bae6fd', '#e0f2fe', '#f472b6']
+                            : ['#fde047', '#38bdf8', '#f472b6', '#4ade80', '#c084fc'];
+                        state.particles.push({
+                            x: state.p1.x, y: state.p1.y,
+                            vx: (Math.random() - 0.5) * 40, vy: (Math.random() - 0.5) * 40,
+                            size: 6 + Math.random() * 6, color: cols[Math.floor(Math.random() * cols.length)],
+                            life: 0.6, decay: 1.7, rot: 0, vRot: 4
+                        });
+                    }
+                }
+
+                state.p1.x = clamp(state.p1.x + vx * dt, 34, state.width - 34);
+                state.p1.y = clamp(state.p1.y + vy * dt, minTop, state.height - 34);
+
+                if (Math.hypot(state.mainX, state.mainY) > 0.08) {
+                    const ta = Math.atan2(state.mainY, state.mainX);
+                    let diff = ta - state.p1.angle;
+                    while (diff > Math.PI) diff -= Math.PI * 2;
+                    while (diff < -Math.PI) diff += Math.PI * 2;
+                    state.p1.angle += diff * Math.min(1, dt * 14);
+                }
+            }
+
+            if (id === 'stars') updateStars(dt);
+            else if (id === 'path') updatePath(dt);
+            else if (id === 'balloons') updateBalloons(dt, time);
+            else if (id === 'trace') updateTrace(dt);
+            else if (id === 'dual') updateDual(dt, spd);
+            else if (id === 'magnet') updateMagnet(dt);
+            else if (id === 'buttons') updateButtons(dt);
+            else if (id === 'pinata') updatePinata(dt, time);
+            else if (id === 'unicorn') updateUnicorn(dt);
+            else if (id === 'bakery') updateBakery(dt);
+            else if (id === 'kitten') updateKitten(dt);
+            else if (id === 'mermaid') updateMermaid(dt);
+
+            for (let i = state.particles.length - 1; i >= 0; i--) {
+                const p = state.particles[i];
+                p.x += p.vx * dt; p.y += p.vy * dt;
+                p.vx *= 0.95; p.vy *= 0.95;
+                p.rot += p.vRot * dt; p.life -= p.decay * dt;
+                if (p.life <= 0) state.particles.splice(i, 1);
+            }
+
+            for (let i = state.ringsFx.length - 1; i >= 0; i--) {
+                const rf = state.ringsFx[i];
+                rf.life -= dt * 2.4;
+                rf.r = 10 + (rf.maxR - 10) * (1 - Math.max(0, rf.life));
+                if (rf.life <= 0) state.ringsFx.splice(i, 1);
+            }
+
+            for (let i = state.beams.length - 1; i >= 0; i--) {
+                state.beams[i].life -= dt * 3.5;
+                if (state.beams[i].life <= 0) state.beams.splice(i, 1);
+            }
+
+            for (let i = state.texts.length - 1; i >= 0; i--) {
+                const t = state.texts[i];
+                t.y += t.vy * dt; t.life -= dt * 0.9;
+                if (t.life <= 0) state.texts.splice(i, 1);
+            }
+        }
+
+        function updateStars(dt) {
+            for (let i = state.stars.length - 1; i >= 0; i--) {
+                const s = state.stars[i];
+                s.phase += dt * 3;
+                s.scale = Math.min(1, s.scale + dt * 4);
+                if (Math.hypot(state.p1.x - s.x, state.p1.y - s.y) < 52) {
+                    Sound.star(); Haptics.pop();
+                    spawnConfetti(s.x, s.y, 24);
+                    spawnRingFx(s.x, s.y, s.color, 68);
+                    addScore(1, s.x, s.y);
+                    state.stars.splice(i, 1);
+                    spawnStar();
+                }
+            }
+        }
+
+        function updatePath(dt) {
+            const p = state.path;
+            if (p.done) {
+                p.timer -= dt;
+                if (p.timer <= 0) initPath();
+                return;
+            }
+            if (Math.hypot(state.mainX, state.mainY) > 0.1) {
+                p.trail.push({ x: state.p1.x, y: state.p1.y, life: 1 });
+                if (p.trail.length > 44) p.trail.shift();
+            }
+            p.trail.forEach(t => t.life -= dt * 0.8);
+            p.trail = p.trail.filter(t => t.life > 0);
+
+            const cp = p.cps[p.next];
+            if (cp && Math.hypot(state.p1.x - cp.x, state.p1.y - cp.y) < 46) {
+                cp.reached = true;
+                p.next++;
+                if (cp.finish) {
+                    p.done = true; p.timer = 1.5;
+                    Sound.fanfare(); Haptics.win();
+                    spawnConfetti(cp.x, cp.y, 50);
+                    spawnRingFx(cp.x, cp.y, '#fde047', 110);
+                    addScore(5, cp.x, cp.y, 'Super precyzja! 🏆');
+                } else {
+                    Sound.checkpoint(); Haptics.grab();
+                    spawnConfetti(cp.x, cp.y, 12);
+                    spawnRingFx(cp.x, cp.y, '#38bdf8', 58);
+                    addScore(1, cp.x, cp.y, 'Świetnie! ✨');
+                }
+            }
+        }
+
+        function updateBalloons(dt, time) {
+            const fire = justPressed('A');
+            if (fire) state.crosshairPulse = 1.0;
+
+            for (let i = state.balloons.length - 1; i >= 0; i--) {
+                const b = state.balloons[i];
+                b.y += b.vy * dt;
+                const dx = b.x + Math.sin(time * b.swayS + b.phase) * b.swayA;
+                if (b.y < -b.r - 30) {
+                    b.y = state.height + b.r + 20;
+                    const pt = randomSafePoint(state.balloons.filter(x => x !== b), 90);
+                    b.x = pt.x;
+                    b.lock = 0; continue;
+                }
+                if (Math.hypot(state.p1.x - dx, state.p1.y - b.y) < b.r + 20) {
+                    b.lock += dt;
+                    if (b.lock >= 0.5 || fire) {
+                        Sound.pop(); Haptics.pop();
+                        spawnConfetti(dx, b.y, 26);
+                        spawnRingFx(dx, b.y, b.color, 76);
+                        addScore(1, dx, b.y);
+                        state.balloons.splice(i, 1);
+                        spawnBalloon(false);
+                    }
+                } else {
+                    b.lock = Math.max(0, b.lock - dt * 2);
+                }
+            }
+        }
+
+        function updateTrace(dt) {
+            const tr = state.trace;
+            if (tr.done) {
+                tr.timer -= dt;
+                if (tr.timer <= 0) initTrace(true);
+                return;
+            }
+            const pt = tr.pts[tr.next];
+            if (pt && Math.hypot(state.p1.x - pt.x, state.p1.y - pt.y) < 42) {
+                tr.drawn.push({ x: pt.x, y: pt.y });
+                Sound.scaleNote(tr.next);
+                Haptics.pulse(28, 0.14, 0.08);
+                spawnConfetti(pt.x, pt.y, 6);
+                resetIdle();
+                tr.next++;
+                if (tr.next >= tr.pts.length) {
+                    tr.done = true; tr.timer = 1.6;
+                    Sound.fanfare(); Haptics.win();
+                    spawnConfetti(state.width / 2, state.height / 2, 55);
+                    addScore(5, state.width / 2, state.height / 2, `${tr.shapeName} gotowe! 🎨`);
+                }
+            }
+        }
+
+        function updateDual(dt, spd) {
+            const minTop = state.tvMode ? 90 : 72;
+            state.p1.x = clamp(state.p1.x + state.lx * spd * dt, 34, state.width - 34);
+            state.p1.y = clamp(state.p1.y + state.ly * spd * dt, minTop, state.height - 34);
+            state.p2.x = clamp(state.p2.x + state.rx * spd * dt, 34, state.width - 34);
+            state.p2.y = clamp(state.p2.y + state.ry * spd * dt, minTop, state.height - 34);
+
+            if (Math.hypot(state.lx, state.ly) > 0.1) state.p1.angle = Math.atan2(state.ly, state.lx);
+            if (Math.hypot(state.rx, state.ry) > 0.1) state.p2.angle = Math.atan2(state.ry, state.rx);
+
+            const bt = state.dual.blueTarget;
+            if (bt) {
+                bt.phase += dt * 3;
+                if (Math.hypot(state.p1.x - bt.x, state.p1.y - bt.y) < 52) {
+                    Sound.star(); Haptics.pop();
+                    spawnConfetti(bt.x, bt.y, 20, ['#38bdf8', '#7dd3fc', '#fff']);
+                    spawnRingFx(bt.x, bt.y, '#38bdf8', 66);
+                    addScore(1, bt.x, bt.y, 'Niebieski! 💙');
+                    spawnDualTarget('blue');
+                }
+            }
+            const ot = state.dual.orangeTarget;
+            if (ot) {
+                ot.phase += dt * 3;
+                if (Math.hypot(state.p2.x - ot.x, state.p2.y - ot.y) < 52) {
+                    Sound.star(); Haptics.pop();
+                    spawnConfetti(ot.x, ot.y, 20, ['#fb923c', '#fde047', '#fff']);
+                    spawnRingFx(ot.x, ot.y, '#fb923c', 66);
+                    addScore(1, ot.x, ot.y, 'Pomarańczowy! 🧡');
+                    spawnDualTarget('orange');
+                }
+            }
+        }
+
+        function updateMagnet(dt) {
+            const m = state.magnet;
+            m.items.forEach(it => {
+                it.phase += dt * 2.5;
+                if (it.returning && m.heldItem !== it) {
+                    it.x += (it.homeX - it.x) * Math.min(1, dt * 8);
+                    it.y += (it.homeY - it.y) * Math.min(1, dt * 8);
+                    if (Math.hypot(it.x - it.homeX, it.y - it.homeY) < 3) {
+                        it.x = it.homeX; it.y = it.homeY; it.returning = false;
+                    }
+                }
+            });
+
+            if (state.btn.A) {
+                if (!m.heldItem) {
+                    let best = null, bestD = 68;
+                    for (const it of m.items) {
+                        const d = Math.hypot(state.p1.x - it.x, state.p1.y - it.y);
+                        if (d < bestD) { best = it; bestD = d; }
+                    }
+                    if (best) {
+                        m.heldItem = best;
+                        best.returning = false;
+                        resetIdle();
+                        Sound.magnetGrab();
+                        Haptics.grab();
+                    }
+                } else {
+                    m.heldItem.x += (state.p1.x - m.heldItem.x) * Math.min(1, dt * 16);
+                    m.heldItem.y += (state.p1.y + 26 - m.heldItem.y) * Math.min(1, dt * 16);
+                }
+            } else if (m.heldItem) {
+                const it = m.heldItem;
+                m.heldItem = null;
+                const basket = m.baskets.find(b => b.id === it.basketId);
+                if (basket && Math.hypot(it.x - basket.x, it.y - basket.y) < basket.r + 38) {
+                    Sound.magnetDrop(); Haptics.pop();
+                    spawnConfetti(basket.x, basket.y, 32, [basket.color, '#fde047', '#fff']);
+                    spawnRingFx(basket.x, basket.y, basket.color, 84);
+                    addScore(2, basket.x, basket.y - 22, 'Trafiony! 🧲');
+                    m.items = m.items.filter(x => x !== it);
+                    spawnMagnetItem();
+                } else {
+                    Sound.wobble();
+                    Haptics.wobble();
+                    it.returning = true;
+                }
+            }
+        }
+
+        function updateButtons(dt) {
+            const pressedKey = justPressed('A') ? 'A' : justPressed('B') ? 'B' : justPressed('X') ? 'X' : justPressed('Y') ? 'Y' : null;
+            for (let i = state.buttons.bubbles.length - 1; i >= 0; i--) {
+                const b = state.buttons.bubbles[i];
+                b.phase += dt * 2.5;
+                b.scale = Math.min(1, b.scale + dt * 4);
+                if (b.wobble > 0) b.wobble = Math.max(0, b.wobble - dt * 3);
+
+                const over = Math.hypot(state.p1.x - b.x, state.p1.y - b.y) < b.r + 26;
+                if (over && pressedKey) {
+                    if (pressedKey === b.type) {
+                        Sound.star(); Haptics.pop();
+                        spawnConfetti(b.x, b.y, 28, [BUTTON_COLORS[b.type].main, '#fde047', '#fff']);
+                        spawnRingFx(b.x, b.y, BUTTON_COLORS[b.type].glow, 82);
+                        addScore(2, b.x, b.y);
+                        state.buttons.bubbles.splice(i, 1);
+                        spawnButtonBubble();
+                    } else {
+                        b.wobble = 1.0;
+                        Sound.wobble(); Haptics.wobble();
+                    }
+                }
+            }
+        }
+
+        function updatePinata(dt, time) {
+            const pn = state.pinata;
+            if (justPressed('B') && state.p1.dashTimer <= 0) {
+                const mag = Math.hypot(state.mainX, state.mainY);
+                state.p1.dashDx = mag > 0.1 ? state.mainX / mag : Math.cos(state.p1.angle);
+                state.p1.dashDy = mag > 0.1 ? state.mainY / mag : Math.sin(state.p1.angle);
+                state.p1.dashTimer = 0.24;
+                Sound.dash(); Haptics.grab();
+            }
+
+            if (justPressed('A')) {
+                let target = null, bestD = 260;
+                for (const p of pn.pinatas) {
+                    const d = Math.hypot(state.p1.x - p.x, state.p1.y - p.y);
+                    if (d < bestD) { target = p; bestD = d; }
+                }
+                Sound.laser();
+                if (target) {
+                    state.beams.push({ x1: state.p1.x, y1: state.p1.y, x2: target.x, y2: target.y, life: 1.0 });
+                    Sound.pop(); Haptics.pop();
+                    spawnConfetti(target.x, target.y, 34);
+                    spawnRingFx(target.x, target.y, '#f472b6', 84);
+                    addScore(2, target.x, target.y, 'Bum! 🪅');
+                    pn.pinatas = pn.pinatas.filter(x => x !== target);
+                    spawnPinataObj();
+                } else {
+                    const ex = state.p1.x + Math.cos(state.p1.angle) * 145;
+                    const ey = state.p1.y + Math.sin(state.p1.angle) * 145;
+                    state.beams.push({ x1: state.p1.x, y1: state.p1.y, x2: ex, y2: ey, life: 0.7 });
+                }
+            }
+
+            const r = safeRect();
+            for (const p of pn.pinatas) {
+                p.phase += dt * 2.5;
+                p.x += p.vx * dt; p.y += p.vy * dt;
+                if (p.x < r.left || p.x > r.right) p.vx *= -1;
+                if (p.y < r.top || p.y > r.bottom) p.vy *= -1;
+            }
+
+            for (let i = pn.rings.length - 1; i >= 0; i--) {
+                const ring = pn.rings[i];
+                ring.phase += dt * 3;
+                if (Math.hypot(state.p1.x - ring.x, state.p1.y - ring.y) < ring.r + 18) {
+                    const isDash = state.p1.dashTimer > 0;
+                    Sound.checkpoint();
+                    if (isDash) Haptics.win(); else Haptics.pop();
+                    spawnConfetti(ring.x, ring.y, isDash ? 32 : 16, ['#fde047', '#38bdf8', '#fff']);
+                    spawnRingFx(ring.x, ring.y, '#fde047', 90);
+                    addScore(isDash ? 3 : 1, ring.x, ring.y, isDash ? 'TURBO! ⚡' : 'Super! ✨');
+                    pn.rings.splice(i, 1);
+                    spawnRingObj();
+                }
+            }
+        }
+
+        function updateUnicorn(dt) {
+            const u = state.unicorn;
+            for (const bf of u.butterflies) {
+                bf.phase += dt * 8;
+                bf.x += bf.vx * dt; bf.y += bf.vy * dt;
+                if (bf.x < 50 || bf.x > state.width - 50) bf.vx *= -1;
+                if (bf.y < 100 || bf.y > state.height - 100) bf.vy *= -1;
+            }
+            if (justPressed('B') && state.p1.dashTimer <= 0) {
+                const mag = Math.hypot(state.mainX, state.mainY);
+                state.p1.dashDx = mag > 0.1 ? state.mainX / mag : Math.cos(state.p1.angle);
+                state.p1.dashDy = mag > 0.1 ? state.mainY / mag : Math.sin(state.p1.angle);
+                state.p1.dashTimer = 0.28;
+                Sound.sparkle(); Haptics.grab();
+            }
+            if (u.done) {
+                u.timer -= dt;
+                if (u.timer <= 0) initUnicorn();
+                return;
+            }
+            let allBloomed = true;
+            for (const bud of u.buds) {
+                bud.phase += dt * 2.5;
+                if (!bud.bloomed) {
+                    allBloomed = false;
+                    const near = Math.hypot(state.p1.x - bud.x, state.p1.y - bud.y) < bud.r + 40;
+                    if (near && state.btn.A) {
+                        bud.progress = Math.min(1, bud.progress + dt * 3.0);
+                        resetIdle();
+                        if (Math.random() < 0.5) spawnConfetti(bud.x, bud.y, 2, ['#fde047', '#f472b6', '#fff']);
+                        if (bud.progress >= 1 || justPressed('A')) {
+                            bud.bloomed = true;
+                            bud.progress = 1;
+                            Sound.sparkle(); Haptics.pop();
+                            spawnConfetti(bud.x, bud.y, 24, [bud.color, '#fde047', '#fff']);
+                            spawnRingFx(bud.x, bud.y, bud.color, 72);
+                            addScore(2, bud.x, bud.y, 'Zakwitł! 🌸');
+                        }
+                    } else if (bud.progress > 0) {
+                        bud.progress = Math.max(0, bud.progress - dt * 1.4);
+                    }
+                }
+            }
+            if (allBloomed && u.buds.length > 0) {
+                u.done = true; u.timer = 2.0;
+                Sound.fanfare(); Haptics.win();
+                spawnConfetti(state.width / 2, state.height / 2, 60);
+                addScore(5, state.width / 2, state.height * 0.35, 'Magiczna Łąka! 🌈');
+            }
+        }
+
+        function updateBakery(dt) {
+            const bk = state.bakery;
+            if (bk.done) {
+                bk.timer -= dt;
+                if (bk.timer <= 0) initBakery(true);
+                return;
+            }
+            const pressedKey = justPressed('A') ? 'A' : justPressed('B') ? 'B' : justPressed('X') ? 'X' : justPressed('Y') ? 'Y' : null;
+            let allDone = true;
+            for (const sp of bk.spots) {
+                sp.phase += dt * 3;
+                if (sp.wobble > 0) sp.wobble = Math.max(0, sp.wobble - dt * 3);
+                if (!sp.done) {
+                    allDone = false;
+                    const over = Math.hypot(state.p1.x - sp.x, state.p1.y - sp.y) < 48;
+                    if (over && pressedKey) {
+                        if (pressedKey === sp.type) {
+                            sp.done = true;
+                            Sound.star(); Haptics.pop();
+                            spawnConfetti(sp.x, sp.y, 20, ['#f472b6', '#fde047', '#fff']);
+                            spawnRingFx(sp.x, sp.y, '#fde047', 60);
+                            addScore(2, sp.x, sp.y, 'Pysznie! 🧁');
+                        } else {
+                            sp.wobble = 1.0;
+                            Sound.wobble(); Haptics.wobble();
+                        }
+                    }
+                }
+            }
+            if (allDone && bk.spots.length > 0) {
+                bk.done = true; bk.timer = 1.8;
+                Sound.fanfare(); Haptics.win();
+                spawnConfetti(state.width / 2, state.height / 2, 55, ['#f472b6', '#fde047', '#c084fc', '#fff']);
+                addScore(5, state.width / 2, state.height * 0.3, 'Piękny Torcik! 👑');
+            }
+        }
+
+        function updateKitten(dt) {
+            const k = state.kitten;
+            k.step += dt * 6;
+            if (k.happyTimer > 0) k.happyTimer -= dt;
+
+            const dx = k.tx - k.x, dy = k.ty - k.y;
+            const d = Math.hypot(dx, dy);
+            if (d < 16) pickKittenWaypoint();
+            else {
+                const kSpd = SPEEDS[state.speed] * 0.32;
+                k.x += (dx / d) * kSpd * dt;
+                k.y += (dy / d) * kSpd * dt;
+                if (Math.abs(dx) > 4) k.facing = dx > 0 ? 1 : -1;
+            }
+
+            const near = Math.hypot(state.p1.x - k.x, state.p1.y - k.y) < 68;
+            const pressedKey = justPressed('A') ? 'A' : justPressed('B') ? 'B' : justPressed('X') ? 'X' : null;
+            if (near && pressedKey) {
+                if (pressedKey === k.desire) {
+                    k.happyTimer = 1.0;
+                    Haptics.pop();
+                    if (pressedKey === 'A') { Sound.purr(); addScore(2, k.x, k.y - 30, 'Mrrr! 💖'); spawnConfetti(k.x, k.y, 20, ['#f472b6', '#fb7185', '#fff']); }
+                    else if (pressedKey === 'B') { Sound.star(); addScore(2, k.x, k.y - 30, 'Super zabawa! 🧶'); spawnConfetti(k.x, k.y, 20, ['#c084fc', '#38bdf8', '#fff']); }
+                    else { Sound.chomp(); addScore(2, k.x, k.y - 30, 'Mniam! 🐟'); spawnConfetti(k.x, k.y, 20, ['#fde047', '#fb923c', '#fff']); }
+                    spawnRingFx(k.x, k.y, BUTTON_COLORS[pressedKey].main, 78);
+                    pickKittenDesire();
+                    pickKittenWaypoint();
+                } else {
+                    Sound.wobble(); Haptics.wobble();
+                }
+            }
+        }
+
+        function updateMermaid(dt) {
+            const mr = state.mermaid;
+            for (const b of mr.bubbles) {
+                b.y -= b.vy * dt;
+                if (b.y < -15) { b.y = state.height + 15; b.x = Math.random() * state.width; }
+            }
+            if (justPressed('B') && state.p1.dashTimer <= 0) {
+                const mag = Math.hypot(state.mainX, state.mainY);
+                state.p1.dashDx = mag > 0.1 ? state.mainX / mag : Math.cos(state.p1.angle);
+                state.p1.dashDy = mag > 0.1 ? state.mainY / mag : Math.sin(state.p1.angle);
+                state.p1.dashTimer = 0.28;
+                Sound.bubbles(); Haptics.grab();
+            }
+            if (mr.done) {
+                mr.timer -= dt;
+                if (mr.timer <= 0) initMermaid();
+                return;
+            }
+            const act = state.btn.A || state.btn.RT;
+            let allOpen = true;
+            for (const sh of mr.shells) {
+                sh.phase += dt * 2.5;
+                if (!sh.opened) {
+                    allOpen = false;
+                    const near = Math.hypot(state.p1.x - sh.x, state.p1.y - sh.y) < sh.r + 46;
+                    if (near && act) {
+                        sh.progress = Math.min(1, sh.progress + dt * 3.0);
+                        resetIdle();
+                        if (sh.progress >= 1 || justPressed('A') || justPressed('RT')) {
+                            sh.opened = true;
+                            sh.progress = 1;
+                            Sound.bubbles(); Haptics.pop();
+                            spawnConfetti(sh.x, sh.y, 24, [sh.pearlColor, '#bae6fd', '#fff']);
+                            spawnRingFx(sh.x, sh.y, sh.pearlColor, 76);
+                            addScore(2, sh.x, sh.y - 20, 'Perła! 🫧');
+                        }
+                    } else if (sh.progress > 0) {
+                        sh.progress = Math.max(0, sh.progress - dt * 1.4);
+                    }
+                }
+            }
+            if (allOpen && mr.shells.length > 0) {
+                mr.done = true; mr.timer = 1.8;
+                Sound.fanfare(); Haptics.win();
+                spawnConfetti(state.width / 2, state.height / 2, 55, ['#7dd3fc', '#f472b6', '#fde047']);
+                addScore(5, state.width / 2, state.height * 0.35, 'Skarb Syrenki! 🧜‍♀️');
+            }
+        }
+
+        /* =========================================================
+           12. WSKAZÓWKA KOORDYNACJI PO 4.5s BEZ POSTĘPU
+        ========================================================= */
+        function findNearestGuideTarget() {
+            const id = MODES[state.modeIndex].id;
+            const pickClosest = (arr, filterFn = () => true) => {
+                let best = null, bd = Infinity;
+                for (const it of arr) {
+                    if (!filterFn(it)) continue;
+                    const d = Math.hypot(state.p1.x - it.x, state.p1.y - it.y);
+                    if (d < bd) { bd = d; best = it; }
+                }
+                return best;
+            };
+            if (id === 'stars') return pickClosest(state.stars);
+            if (id === 'path') return state.path.cps[state.path.next] || null;
+            if (id === 'trace') return state.trace.pts[state.trace.next] || null;
+            if (id === 'balloons') return pickClosest(state.balloons, b => b.y > 40 && b.y < state.height - 20);
+            if (id === 'magnet') {
+                if (state.magnet.heldItem) {
+                    return state.magnet.baskets.find(b => b.id === state.magnet.heldItem.basketId) || null;
+                }
+                return pickClosest(state.magnet.items);
+            }
+            if (id === 'buttons') return pickClosest(state.buttons.bubbles);
+            if (id === 'pinata') return pickClosest(state.pinata.rings) || pickClosest(state.pinata.pinatas);
+            if (id === 'unicorn') return pickClosest(state.unicorn.buds, b => !b.bloomed);
+            if (id === 'bakery') return pickClosest(state.bakery.spots, s => !s.done);
+            if (id === 'kitten') return state.kitten;
+            if (id === 'mermaid') return pickClosest(state.mermaid.shells, s => !s.opened);
+            return null;
+        }
+
+        function drawGuidanceAid(time) {
+            if (state.idleTimer < GUIDE_IDLE_SECONDS) return;
+            const target = findNearestGuideTarget();
+            if (!target) return;
+
+            const pulse = 0.5 + 0.5 * Math.sin(time * 6);
+            ctx.save();
+            // Miękki pulsujący złoty pierścień wokół celu
+            ctx.beginPath();
+            ctx.arc(target.x, target.y, 44 + pulse * 14, 0, Math.PI * 2);
+            ctx.strokeStyle = `rgba(253, 224, 71, ${0.42 + pulse * 0.45})`;
+            ctx.lineWidth = 4;
+            ctx.setLineDash([8, 8]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Delikatna strzałka kierunkowa przy kursorze, gdy cel jest daleko
+            const dx = target.x - state.p1.x;
+            const dy = target.y - state.p1.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist > 85) {
+                const ang = Math.atan2(dy, dx);
+                ctx.translate(state.p1.x + Math.cos(ang) * 46, state.p1.y + Math.sin(ang) * 46);
+                ctx.rotate(ang);
+                ctx.fillStyle = `rgba(253, 224, 71, ${0.65 + pulse * 0.35})`;
+                ctx.beginPath();
+                ctx.moveTo(11, 0);
+                ctx.lineTo(-7, -8);
+                ctx.lineTo(-3, 0);
+                ctx.lineTo(-7, 8);
+                ctx.closePath();
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        /* =========================================================
+           13. RENDEROWANIE SCENY (CANVAS 2D)
+        ========================================================= */
+        function draw(time) {
+            ctx.clearRect(0, 0, state.width, state.height);
+
+            // Lekka zorza tła dla głębi
+            const id = MODES[state.modeIndex].id;
+            drawAmbientGlow(time, id);
+
+            // Migoczące gwiazdki tła
+            for (const s of state.bgStars) {
+                const alpha = s.a * (0.65 + 0.35 * Math.sin(time * s.sp + s.x));
+                ctx.fillStyle = `rgba(226, 232, 240, ${alpha})`;
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            if (id === 'stars') {
+                drawStars();
+                drawGuidanceAid(time);
+                drawRocket(state.p1.x, state.p1.y, state.p1.angle, '#38bdf8', '#f472b6');
+            } else if (id === 'path') {
+                drawPath(time);
+                drawGuidanceAid(time);
+                drawRocket(state.p1.x, state.p1.y, state.p1.angle, '#38bdf8', '#f472b6');
+            } else if (id === 'balloons') {
+                drawBalloons(time);
+                drawGuidanceAid(time);
+                drawCrosshair(state.p1.x, state.p1.y);
+            } else if (id === 'trace') {
+                drawTrace(time);
+                drawGuidanceAid(time);
+                drawBrush(state.p1.x, state.p1.y);
+            } else if (id === 'dual') {
+                drawDual(time);
+                drawRocket(state.p1.x, state.p1.y, state.p1.angle, '#38bdf8', '#7dd3fc');
+                drawRocket(state.p2.x, state.p2.y, state.p2.angle, '#fb923c', '#fde047');
+            } else if (id === 'magnet') {
+                drawMagnet(time);
+                drawGuidanceAid(time);
+            } else if (id === 'buttons') {
+                drawButtonsMode(time);
+                drawGuidanceAid(time);
+                drawWand(state.p1.x, state.p1.y);
+            } else if (id === 'pinata') {
+                drawPinata(time);
+                drawGuidanceAid(time);
+                drawRocket(state.p1.x, state.p1.y, state.p1.angle, '#fde047', '#a855f7');
+            } else if (id === 'unicorn') {
+                drawUnicornMode(time);
+                drawGuidanceAid(time);
+            } else if (id === 'bakery') {
+                drawBakeryMode(time);
+                drawGuidanceAid(time);
+                drawWand(state.p1.x, state.p1.y);
+            } else if (id === 'kitten') {
+                drawKittenMode(time);
+                drawGuidanceAid(time);
+            } else if (id === 'mermaid') {
+                drawMermaidMode(time);
+                drawGuidanceAid(time);
+            }
+
+            // Rozchodzące się kręgi trafienia
+            for (const rf of state.ringsFx) {
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(rf.x, rf.y, rf.r, 0, Math.PI * 2);
+                ctx.strokeStyle = rf.color;
+                ctx.globalAlpha = Math.max(0, rf.life * 0.85);
+                ctx.lineWidth = 5 * Math.max(0.2, rf.life);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // Promienie (Turbo Piniaty)
+            for (const b of state.beams) {
+                ctx.save();
+                ctx.strokeStyle = `rgba(253, 224, 71, ${b.life})`;
+                ctx.lineWidth = 8 * b.life;
+                ctx.lineCap = 'round';
+                ctx.shadowColor = '#fde047';
+                ctx.shadowBlur = 16;
+                ctx.beginPath();
+                ctx.moveTo(b.x1, b.y1);
+                ctx.lineTo(b.x2, b.y2);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // Konfetti
+            for (const p of state.particles) {
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                ctx.rotate(p.rot);
+                ctx.globalAlpha = Math.max(0, p.life);
+                ctx.fillStyle = p.color;
+                ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.7);
+                ctx.restore();
+            }
+
+            // Napisy pochwalne
+            for (const t of state.texts) {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, t.life);
+                ctx.font = `800 ${state.tvMode ? 28 : 22}px "Segoe UI", sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.lineWidth = 6;
+                ctx.strokeStyle = 'rgba(15, 23, 42, 0.88)';
+                ctx.strokeText(t.text, t.x, t.y);
+                ctx.fillStyle = '#fde047';
+                ctx.fillText(t.text, t.x, t.y);
+                ctx.restore();
+            }
+        }
+
+        function drawAmbientGlow(time, id) {
+            const x = state.width * (0.5 + 0.14 * Math.sin(time * 0.25));
+            const y = state.height * 0.48;
+            const r = Math.max(state.width, state.height) * 0.45;
+            const g = ctx.createRadialGradient(x, y, 20, x, y, r);
+            if (id === 'mermaid') {
+                g.addColorStop(0, 'rgba(56, 189, 248, 0.14)');
+            } else if (id === 'unicorn' || id === 'bakery' || id === 'kitten') {
+                g.addColorStop(0, 'rgba(244, 114, 182, 0.12)');
+            } else {
+                g.addColorStop(0, 'rgba(99, 102, 241, 0.11)');
+            }
+            g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, state.width, state.height);
+        }
+
+        function drawRocket(x, y, angle, bodyCol, finCol) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(angle);
+
+            ctx.fillStyle = '#fb923c';
+            ctx.beginPath();
+            ctx.moveTo(-16, -6);
+            ctx.lineTo(-28 - Math.random() * 8, 0);
+            ctx.lineTo(-16, 6);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = finCol;
+            ctx.beginPath();
+            ctx.moveTo(-8, -10); ctx.lineTo(-18, -18); ctx.lineTo(-16, -6); ctx.closePath();
+            ctx.moveTo(-8, 10); ctx.lineTo(-18, 18); ctx.lineTo(-16, 6); ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = bodyCol;
+            ctx.shadowColor = bodyCol;
+            ctx.shadowBlur = 12;
+            ctx.beginPath();
+            ctx.moveTo(22, 0);
+            ctx.quadraticCurveTo(8, -13, -15, -10);
+            ctx.lineTo(-15, 10);
+            ctx.quadraticCurveTo(8, 13, 22, 0);
+            ctx.closePath();
+            ctx.fill();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = '#fff';
+            ctx.stroke();
+
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = '#e0f2fe';
+            ctx.beginPath();
+            ctx.arc(3, 0, 5.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function drawStarShape(cx, cy, spikes, outerR, innerR, color) {
+            let rot = (Math.PI / 2) * 3;
+            const step = Math.PI / spikes;
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - outerR);
+            for (let i = 0; i < spikes; i++) {
+                ctx.lineTo(cx + Math.cos(rot) * outerR, cy + Math.sin(rot) * outerR);
+                rot += step;
+                ctx.lineTo(cx + Math.cos(rot) * innerR, cy + Math.sin(rot) * innerR);
+                rot += step;
+            }
+            ctx.closePath();
+            ctx.fillStyle = color;
+            ctx.shadowColor = color;
+            ctx.shadowBlur = 14;
+            ctx.fill();
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = '#fff';
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawStars() {
+            for (const s of state.stars) {
+                const r = s.r * s.scale;
+                drawStarShape(s.x, s.y + Math.sin(s.phase) * 5, 5, r, r * 0.48, s.color);
+            }
+        }
+
+        function drawPath(time) {
+            const p = state.path;
+            if (p.pts.length < 2) return;
+            ctx.save();
+            ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+            ctx.beginPath();
+            ctx.moveTo(p.pts[0].x, p.pts[0].y);
+            for (let i = 1; i < p.pts.length; i++) ctx.lineTo(p.pts[i].x, p.pts[i].y);
+            ctx.lineWidth = 60; ctx.strokeStyle = 'rgba(139, 92, 246, 0.24)'; ctx.stroke();
+
+            const grad = ctx.createLinearGradient(p.pts[0].x, 0, p.pts[p.pts.length - 1].x, 0);
+            grad.addColorStop(0, '#38bdf8'); grad.addColorStop(0.5, '#c084fc'); grad.addColorStop(1, '#f472b6');
+            ctx.lineWidth = 40; ctx.strokeStyle = grad; ctx.globalAlpha = 0.54; ctx.stroke();
+            ctx.globalAlpha = 0.82; ctx.setLineDash([10, 12]); ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.stroke();
+            ctx.restore();
+
+            for (const t of p.trail) {
+                ctx.fillStyle = `rgba(253, 224, 71, ${t.life * 0.45})`;
+                ctx.beginPath(); ctx.arc(t.x, t.y, 6 * t.life, 0, Math.PI * 2); ctx.fill();
+            }
+
+            p.cps.forEach((cp, idx) => {
+                const pulse = idx === p.next ? Math.sin(time * 6) * 4 : 0;
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(cp.x, cp.y, (cp.finish ? 25 : 18) + pulse, 0, Math.PI * 2);
+                ctx.fillStyle = cp.reached ? '#4ade80' : cp.finish ? '#facc15' : idx === p.next ? '#38bdf8' : 'rgba(255,255,255,0.32)';
+                ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#fff'; ctx.stroke();
+                ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.fillStyle = '#0f172a';
+                ctx.fillText(cp.finish ? '🏁' : (cp.reached ? '✓' : idx + 1), cp.x, cp.y + 1);
+                ctx.restore();
+            });
+        }
+
+        function drawBalloons(time) {
+            for (const b of state.balloons) {
+                const dx = b.x + Math.sin(time * b.swayS + b.phase) * b.swayA;
+                ctx.save();
+                ctx.beginPath();
+                ctx.moveTo(dx, b.y + b.r);
+                ctx.quadraticCurveTo(dx + 8, b.y + b.r + 16, dx - 4, b.y + b.r + 32);
+                ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 2; ctx.stroke();
+
+                ctx.beginPath();
+                ctx.ellipse(dx, b.y, b.r * 0.88, b.r, 0, 0, Math.PI * 2);
+                ctx.fillStyle = b.color; ctx.fill();
+                ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.stroke();
+
+                ctx.beginPath();
+                ctx.ellipse(dx - b.r * 0.28, b.y - b.r * 0.3, b.r * 0.18, b.r * 0.3, -0.4, 0, Math.PI * 2);
+                ctx.fillStyle = b.light; ctx.globalAlpha = 0.7; ctx.fill(); ctx.globalAlpha = 1;
+
+                if (b.lock > 0) {
+                    ctx.beginPath();
+                    ctx.arc(dx, b.y, b.r + 8, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, b.lock / 0.5));
+                    ctx.strokeStyle = '#fde047'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.stroke();
+                }
+                ctx.restore();
+            }
+        }
+
+        function drawTrace(time) {
+            const tr = state.trace;
+            if (tr.pts.length < 2) return;
+
+            ctx.save();
+            ctx.font = `bold ${state.tvMode ? 24 : 18}px sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.fillStyle = 'rgba(255,255,255,0.55)';
+            ctx.fillText(tr.shapeName, state.width / 2, (state.tvMode ? 112 : 90));
+
+            ctx.beginPath();
+            ctx.moveTo(tr.pts[0].x, tr.pts[0].y);
+            for (let i = 1; i < tr.pts.length; i++) ctx.lineTo(tr.pts[i].x, tr.pts[i].y);
+            ctx.setLineDash([8, 10]); ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(148,163,255,0.38)'; ctx.stroke();
+            ctx.setLineDash([]);
+
+            if (tr.drawn.length > 1) {
+                for (let i = 1; i < tr.drawn.length; i++) {
+                    ctx.beginPath();
+                    ctx.moveTo(tr.drawn[i - 1].x, tr.drawn[i - 1].y);
+                    ctx.lineTo(tr.drawn[i].x, tr.drawn[i].y);
+                    ctx.lineWidth = 10; ctx.lineCap = 'round';
+                    ctx.strokeStyle = `hsl(${(i * 18) % 360}, 90%, 65%)`;
+                    ctx.stroke();
+                }
+            }
+
+            tr.pts.forEach((pt, i) => {
+                if (i < tr.next) return;
+                const isNext = i === tr.next;
+                const r = isNext ? 14 + Math.sin(time * 7) * 3 : 5;
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
+                ctx.fillStyle = isNext ? '#fde047' : 'rgba(255,255,255,0.35)';
+                ctx.fill();
+                if (isNext) { ctx.lineWidth = 2.5; ctx.strokeStyle = '#fff'; ctx.stroke(); }
+            });
+            ctx.restore();
+        }
+
+        function drawDual(time) {
+            ctx.save();
+            ctx.setLineDash([8, 10]); ctx.strokeStyle = 'rgba(255,255,255,0.14)'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(state.width / 2, 84); ctx.lineTo(state.width / 2, state.height - 28); ctx.stroke();
+            ctx.setLineDash([]);
+
+            ctx.font = `800 ${state.tvMode ? 22 : 16}px sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.45)';
+            ctx.fillText('L (WASD)', state.width * 0.25, state.tvMode ? 112 : 90);
+            ctx.fillStyle = 'rgba(251, 146, 60, 0.45)';
+            ctx.fillText('R (Strzałki)', state.width * 0.75, state.tvMode ? 112 : 90);
+            ctx.restore();
+
+            if (state.dual.blueTarget) {
+                const t = state.dual.blueTarget;
+                drawStarShape(t.x, t.y + Math.sin(t.phase) * 5, 5, t.r, t.r * 0.48, '#38bdf8');
+            }
+            if (state.dual.orangeTarget) {
+                const t = state.dual.orangeTarget;
+                drawStarShape(t.x, t.y + Math.sin(t.phase) * 5, 5, t.r, t.r * 0.48, '#fb923c');
+            }
+        }
+
+        function drawMagnet(time) {
+            const m = state.magnet;
+            const heldId = m.heldItem ? m.heldItem.basketId : null;
+            for (const b of m.baskets) {
+                const match = heldId === b.id;
+                const pulse = match ? Math.sin(time * 9) * 6 : 0;
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(b.x, b.y, b.r + pulse, 0, Math.PI * 2);
+                ctx.fillStyle = match ? b.color + '55' : b.color + '28';
+                ctx.fill();
+                ctx.lineWidth = match ? 6 : 4;
+                ctx.strokeStyle = match ? '#fde047' : b.color;
+                if (match) { ctx.shadowColor = b.color; ctx.shadowBlur = 22; }
+                ctx.setLineDash([10, 6]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                ctx.font = '28px sans-serif';
+                ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.fillText(b.label, b.x, b.y);
+                ctx.restore();
+            }
+
+            if (state.btn.A) {
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(state.p1.x, state.p1.y, 48 + Math.sin(time * 12) * 5, 0, Math.PI * 2);
+                ctx.strokeStyle = 'rgba(56, 189, 248, 0.72)';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+                if (m.heldItem) {
+                    ctx.beginPath();
+                    ctx.moveTo(state.p1.x, state.p1.y);
+                    ctx.lineTo(m.heldItem.x, m.heldItem.y);
+                    ctx.strokeStyle = '#fde047';
+                    ctx.lineWidth = 5;
+                    ctx.stroke();
+                }
+                ctx.restore();
+            }
+
+            for (const it of m.items) {
+                const bob = m.heldItem === it ? 0 : Math.sin(it.phase) * 4;
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(it.x, it.y + bob, it.r, 0, Math.PI * 2);
+                ctx.fillStyle = it.color;
+                ctx.shadowColor = it.color; ctx.shadowBlur = 12;
+                ctx.fill();
+                ctx.lineWidth = 2.5; ctx.strokeStyle = '#fff'; ctx.stroke();
+                ctx.font = '20px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.fillText(it.emoji, it.x, it.y + bob + 1);
+                ctx.restore();
+            }
+
+            ctx.save();
+            ctx.translate(state.p1.x, state.p1.y);
+            ctx.font = '34px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText('🧲', 0, 0);
+            ctx.restore();
+        }
+
+        function drawButtonsMode(time) {
+            const sym = BUTTON_STYLES[state.btnStyle];
+            for (const b of state.buttons.bubbles) {
+                const col = BUTTON_COLORS[b.type];
+                const wobX = b.wobble > 0 ? Math.sin(time * 40) * 8 * b.wobble : 0;
+                const r = b.r * b.scale;
+                const over = Math.hypot(state.p1.x - b.x, state.p1.y - b.y) < b.r + 26;
+
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(b.x + wobX, b.y + Math.sin(b.phase) * 4, r, 0, Math.PI * 2);
+                ctx.fillStyle = col.main;
+                ctx.shadowColor = col.glow;
+                ctx.shadowBlur = over ? 24 : 10;
+                ctx.fill();
+                ctx.lineWidth = over ? 5 : 2.5;
+                ctx.strokeStyle = over ? '#fde047' : '#fff';
+                ctx.stroke();
+
+                ctx.font = 'bold 28px "Segoe UI", sans-serif';
+                ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.fillStyle = b.type === 'Y' ? '#0f172a' : '#fff';
+                ctx.fillText(sym[b.type], b.x + wobX, b.y + Math.sin(b.phase) * 4 + 1);
+                ctx.restore();
+            }
+        }
+
+        function drawPinata(time) {
+            for (const r of state.pinata.rings) {
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(r.x, r.y, r.r + Math.sin(r.phase) * 3, 0, Math.PI * 2);
+                ctx.strokeStyle = '#fde047';
+                ctx.lineWidth = 6;
+                ctx.shadowColor = '#fde047'; ctx.shadowBlur = 14;
+                ctx.stroke();
+                ctx.restore();
+            }
+            for (const p of state.pinata.pinatas) {
+                ctx.save();
+                ctx.translate(p.x, p.y + Math.sin(p.phase) * 5);
+                ctx.beginPath();
+                ctx.arc(0, 0, p.r, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(244, 114, 182, 0.25)';
+                ctx.fill();
+                ctx.lineWidth = 2.5; ctx.strokeStyle = '#f472b6'; ctx.stroke();
+                ctx.font = '34px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.fillText(p.emoji, 0, 2);
+                ctx.restore();
+            }
+        }
+
+        function drawUnicornMode(time) {
+            const u = state.unicorn;
+            const grad = ctx.createLinearGradient(0, 0, 0, state.height);
+            grad.addColorStop(0, 'rgba(244, 114, 182, 0.22)');
+            grad.addColorStop(0.6, 'rgba(192, 132, 252, 0.16)');
+            grad.addColorStop(1, 'rgba(74, 222, 128, 0.26)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, state.width, state.height);
+
+            if (u.done) {
+                const rbCols = ['#f43f5e', '#fb923c', '#facc15', '#4ade80', '#38bdf8', '#c084fc'];
+                rbCols.forEach((c, i) => {
+                    ctx.beginPath();
+                    ctx.arc(state.width / 2, state.height * 0.72, 220 - i * 16, Math.PI, 0);
+                    ctx.strokeStyle = c; ctx.lineWidth = 14; ctx.globalAlpha = 0.6; ctx.stroke();
+                });
+                ctx.globalAlpha = 1;
+            }
+
+            for (const bf of u.butterflies) {
+                ctx.save();
+                ctx.translate(bf.x, bf.y + Math.sin(bf.phase) * 6);
+                ctx.font = '24px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.fillText('🦋', 0, 0);
+                ctx.restore();
+            }
+
+            for (const bud of u.buds) {
+                ctx.save();
+                ctx.translate(bud.x, bud.y);
+                ctx.beginPath();
+                ctx.arc(0, 0, bud.bloomed ? 32 : 24 + Math.sin(bud.phase) * 3, 0, Math.PI * 2);
+                ctx.fillStyle = bud.bloomed ? bud.color + '44' : 'rgba(74, 222, 128, 0.35)';
+                ctx.fill();
+                ctx.lineWidth = 2.5; ctx.strokeStyle = bud.bloomed ? '#fff' : '#86efac'; ctx.stroke();
+
+                if (!bud.bloomed && bud.progress > 0) {
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 34, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * bud.progress);
+                    ctx.strokeStyle = '#fde047';
+                    ctx.lineWidth = 5;
+                    ctx.lineCap = 'round';
+                    ctx.stroke();
+                }
+
+                ctx.font = bud.bloomed ? '36px sans-serif' : '26px sans-serif';
+                ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.fillText(bud.bloomed ? bud.emoji : '🌱', 0, 1);
+                ctx.restore();
+            }
+
+            ctx.save();
+            ctx.translate(state.p1.x, state.p1.y);
+            ctx.beginPath(); ctx.arc(0, 0, 28, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.22)'; ctx.fill();
+            ctx.font = '40px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText('🦄', 0, 0);
+            ctx.restore();
+        }
+
+        function drawBakeryMode(time) {
+            const bk = state.bakery;
+            const fl = CAKE_FLAVORS[bk.flavorIdx];
+            const sym = BUTTON_STYLES[state.btnStyle];
+            const cx = state.width / 2;
+            const cy = state.height * 0.56;
+            const s = clamp(Math.min(state.width, state.height) / 660, 0.72, 1.35);
+
+            ctx.fillStyle = 'rgba(244, 114, 182, 0.14)';
+            ctx.fillRect(0, 0, state.width, state.height);
+
+            ctx.save();
+            ctx.fillStyle = fl.cup;
+            ctx.beginPath();
+            ctx.moveTo(cx - 125 * s, cy + 15 * s);
+            ctx.lineTo(cx + 125 * s, cy + 15 * s);
+            ctx.lineTo(cx + 95 * s, cy + 140 * s);
+            ctx.lineTo(cx - 95 * s, cy + 140 * s);
+            ctx.closePath();
+            ctx.fill();
+            ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.stroke();
+
+            ctx.fillStyle = fl.frosting;
+            ctx.beginPath();
+            ctx.arc(cx - 75 * s, cy - 10 * s, 68 * s, 0, Math.PI * 2);
+            ctx.arc(cx + 75 * s, cy - 10 * s, 68 * s, 0, Math.PI * 2);
+            ctx.arc(cx, cy - 70 * s, 86 * s, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+
+            for (const sp of bk.spots) {
+                const wobX = sp.wobble > 0 ? Math.sin(time * 40) * 7 * sp.wobble : 0;
+                const col = BUTTON_COLORS[sp.type];
+                ctx.save();
+                ctx.translate(sp.x + wobX, sp.y);
+                if (sp.done) {
+                    ctx.font = '36px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                    ctx.fillText(TOPPING_MAP[sp.type], 0, 0);
+                } else {
+                    const over = Math.hypot(state.p1.x - sp.x, state.p1.y - sp.y) < 48;
+                    ctx.beginPath(); ctx.arc(0, 0, 26 + Math.sin(sp.phase) * 2, 0, Math.PI * 2);
+                    ctx.fillStyle = col.main;
+                    ctx.shadowColor = col.glow; ctx.shadowBlur = over ? 20 : 8;
+                    ctx.fill();
+                    ctx.lineWidth = over ? 4 : 2; ctx.strokeStyle = '#fff'; ctx.stroke();
+                    ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                    ctx.fillStyle = sp.type === 'Y' ? '#0f172a' : '#fff';
+                    ctx.fillText(`${sym[sp.type]}${TOPPING_MAP[sp.type]}`, 0, 1);
+                }
+                ctx.restore();
+            }
+        }
+
+        function drawKittenMode(time) {
+            const k = state.kitten;
+            const sym = BUTTON_STYLES[state.btnStyle];
+
+            ctx.save();
+            ctx.fillStyle = 'rgba(251, 207, 232, 0.14)';
+            ctx.beginPath();
+            ctx.ellipse(state.width / 2, state.height * 0.54, state.width * 0.38, state.height * 0.34, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(244, 114, 182, 0.25)'; ctx.lineWidth = 4; ctx.stroke();
+            ctx.restore();
+
+            const desireEmoji = k.desire === 'A' ? '💖' : k.desire === 'B' ? '🧶' : '🐟';
+            const col = BUTTON_COLORS[k.desire];
+            ctx.save();
+            ctx.translate(k.x, k.y - 72);
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+            ctx.beginPath();
+            drawRoundRect(ctx, -44, -24, 88, 42, 18);
+            ctx.fill();
+            ctx.lineWidth = 3; ctx.strokeStyle = col.main; ctx.stroke();
+            ctx.font = 'bold 19px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#0f172a';
+            ctx.fillText(`${sym[k.desire]} ${desireEmoji}`, 0, -2);
+            ctx.restore();
+
+            const bounce = Math.abs(Math.sin(k.step)) * 6;
+            ctx.save();
+            ctx.translate(k.x, k.y - bounce);
+            ctx.beginPath(); ctx.arc(0, 0, 36, 0, Math.PI * 2);
+            ctx.fillStyle = k.happyTimer > 0 ? 'rgba(244, 114, 182, 0.38)' : 'rgba(255, 255, 255, 0.16)';
+            ctx.fill();
+            ctx.font = '48px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(k.happyTimer > 0 ? '😻' : '🐱', 0, 2);
+            ctx.restore();
+
+            ctx.save();
+            ctx.translate(state.p1.x, state.p1.y);
+            ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2);
+            ctx.strokeStyle = '#f472b6'; ctx.lineWidth = 3; ctx.stroke();
+            ctx.font = '24px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText('🐾', 0, 0);
+            ctx.restore();
+        }
+
+        function drawMermaidMode(time) {
+            const mr = state.mermaid;
+            const grad = ctx.createLinearGradient(0, 0, 0, state.height);
+            grad.addColorStop(0, 'rgba(56, 189, 248, 0.20)');
+            grad.addColorStop(1, 'rgba(168, 85, 247, 0.24)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, state.width, state.height);
+
+            ctx.strokeStyle = 'rgba(224, 242, 254, 0.45)'; ctx.lineWidth = 1.5;
+            for (const b of mr.bubbles) {
+                ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.stroke();
+            }
+
+            for (const sh of mr.shells) {
+                ctx.save();
+                ctx.translate(sh.x, sh.y);
+                ctx.beginPath(); ctx.arc(0, 0, sh.r, 0, Math.PI * 2);
+                ctx.fillStyle = sh.opened ? 'rgba(255,255,255,0.12)' : 'rgba(244, 114, 182, 0.25)';
+                ctx.fill();
+                ctx.lineWidth = 2.5; ctx.strokeStyle = sh.opened ? sh.pearlColor : '#fbcfe8'; ctx.stroke();
+
+                if (!sh.opened && sh.progress > 0) {
+                    ctx.beginPath();
+                    ctx.arc(0, 0, sh.r + 8, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * sh.progress);
+                    ctx.strokeStyle = '#fde047';
+                    ctx.lineWidth = 5;
+                    ctx.lineCap = 'round';
+                    ctx.stroke();
+                }
+
+                ctx.font = '34px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.fillText(sh.opened ? '🫧' : '🐚', 0, 2);
+                if (sh.opened) {
+                    ctx.beginPath(); ctx.arc(0, -8, 10, 0, Math.PI * 2);
+                    ctx.fillStyle = sh.pearlColor; ctx.shadowColor = '#fff'; ctx.shadowBlur = 10; ctx.fill();
+                }
+                ctx.restore();
+            }
+
+            ctx.save();
+            ctx.translate(state.p1.x, state.p1.y);
+            const wag = Math.sin(time * 9) * 0.25;
+            ctx.rotate(state.p1.angle + wag * 0.3);
+            ctx.fillStyle = '#38bdf8';
+            ctx.beginPath();
+            ctx.moveTo(-14, 0); ctx.lineTo(-34, -14 + wag * 18); ctx.lineTo(-34, 14 + wag * 18); ctx.closePath();
+            ctx.fill();
+            ctx.rotate(-(state.p1.angle + wag * 0.3));
+            ctx.font = '38px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText('🧜‍♀️', 0, 0);
+            ctx.restore();
+        }
+
+        function drawCrosshair(x, y) {
+            const scale = 1 + state.crosshairPulse * 0.25;
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.scale(scale, scale);
+            ctx.strokeStyle = '#fde047'; ctx.lineWidth = 3.5; ctx.shadowColor = '#fde047'; ctx.shadowBlur = 10;
+            ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(-30, 0); ctx.lineTo(-13, 0); ctx.moveTo(13, 0); ctx.lineTo(30, 0);
+            ctx.moveTo(0, -30); ctx.lineTo(0, -13); ctx.moveTo(0, 13); ctx.lineTo(0, 30);
+            ctx.stroke();
+            ctx.fillStyle = '#f43f5e'; ctx.beginPath(); ctx.arc(0, 0, 4.5, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+        }
+
+        function drawBrush(x, y) {
+            ctx.save(); ctx.translate(x, y);
+            ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI * 2);
+            ctx.fillStyle = '#fde047'; ctx.shadowColor = '#fde047'; ctx.shadowBlur = 14; ctx.fill();
+            ctx.font = '22px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText('🖌️', 4, -4);
+            ctx.restore();
+        }
+
+        function drawWand(x, y) {
+            ctx.save(); ctx.translate(x, y);
+            ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2);
+            ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.5; ctx.stroke();
+            ctx.font = '24px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText('🪄', 0, 0);
+            ctx.restore();
+        }
+
+        /* =========================================================
+           14. PĘTLA GŁÓWNA (Z PAUZĄ W TLE)
+        ========================================================= */
+        function loop(ts) {
+            if (document.hidden) {
+                rafId = 0;
+                return;
+            }
+            const dt = lastTime ? Math.min(0.05, (ts - lastTime) / 1000) : 0.016;
+            lastTime = ts;
+            update(dt, ts / 1000);
+            draw(ts / 1000);
+            rafId = requestAnimationFrame(loop);
+        }
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                if (rafId) cancelAnimationFrame(rafId);
+                rafId = 0;
+                lastTime = 0;
+            } else {
+                lastTime = 0;
+                if (!rafId) rafId = requestAnimationFrame(loop);
+                requestWakeLock();
+            }
+        });
+
+        /* =========================================================
+           15. USTAWIENIA I ZDARZENIA UI
+        ========================================================= */
+        function setSpeed(spd, announce = false) {
+            state.speed = SPEEDS[spd] ? spd : 'slow';
+            document.querySelectorAll('#speedGroup .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.speed === state.speed));
+            savePrefs();
+            if (announce) { Sound.ui(); showToast(`Prędkość: ${SPEED_LABELS[state.speed]}`); }
+        }
+
+        function stepSpeed(dir) {
+            const idx = clamp(SPEED_ORDER.indexOf(state.speed) + dir, 0, SPEED_ORDER.length - 1);
+            setSpeed(SPEED_ORDER[idx], true);
+        }
+
+        function setStick(stk, announce = false) {
+            state.stick = stk === 'R' ? 'R' : 'L';
+            document.querySelectorAll('#stickGroup .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.stick === state.stick));
+            document.getElementById('hudStickLWrap').classList.toggle('primary', state.stick === 'L');
+            document.getElementById('hudStickRWrap').classList.toggle('primary', state.stick === 'R');
+            savePrefs();
+            if (announce) { Sound.ui(); showToast(`Główna gałka: ${state.stick === 'L' ? 'Lewa (L)' : 'Prawa (R)'}`); }
+        }
+
+        function setButtonStyle(style, announce = false) {
+            state.btnStyle = BUTTON_STYLES[style] ? style : 'xbox';
+            document.querySelectorAll('#styleGroup .seg-btn').forEach(x => x.classList.toggle('active', x.dataset.style === state.btnStyle));
+            if (state.gamepadConnected) {
+                document.getElementById('padText').textContent = STYLE_NAMES[state.btnStyle];
+            }
+            updateButtonLabelsUI();
+            savePrefs();
+            if (announce) { Sound.ui(); showToast(`🎮 Układ pada: ${STYLE_NAMES[state.btnStyle]}`); }
+        }
+
+        function cycleButtonStyle(dir = 1) {
+            const nextIdx = (STYLE_ORDER.indexOf(state.btnStyle) + dir + STYLE_ORDER.length) % STYLE_ORDER.length;
+            setButtonStyle(STYLE_ORDER[nextIdx], true);
+        }
+
+        function setHaptics(enabled, announce = false) {
+            Haptics.enabled = !!enabled;
+            document.querySelectorAll('#hapticsGroup .seg-btn').forEach(b => b.classList.toggle('active', (b.dataset.haptics === 'on') === Haptics.enabled));
+            savePrefs();
+            if (announce) {
+                Sound.ui();
+                if (Haptics.enabled) Haptics.grab();
+                showToast(`📳 Wibracje: ${Haptics.enabled ? 'Wł.' : 'Wył.'}`);
+            }
+        }
+
+        function setTvMode(enabled, announce = false) {
+            state.tvMode = !!enabled;
+            document.body.classList.toggle('tv-mode', state.tvMode);
+            document.querySelectorAll('#tvGroup .seg-btn').forEach(b => b.classList.toggle('active', (b.dataset.tv === 'on') === state.tvMode));
+            resize();
+            savePrefs();
+            if (announce) { Sound.ui(); showToast(`📺 Tryb TV: ${state.tvMode ? 'Wł.' : 'Wył.'}`); }
+        }
+
+        function toggleHudCollapse() {
+            const hud = document.getElementById('gamepadHud');
+            hud.classList.toggle('collapsed');
+            savePrefs();
+            Sound.ui();
+        }
+
+        // Zdarzenia przycisków UI
+        document.getElementById('prevModeBtn').addEventListener('click', () => switchMode(state.modeIndex - 1, true));
+        document.getElementById('nextModeBtn').addEventListener('click', () => switchMode(state.modeIndex + 1, true));
+        document.getElementById('modeTitleBtn').addEventListener('click', () => toggleHub());
+        document.getElementById('hubCloseBtn').addEventListener('click', () => closeHub(''));
+        document.getElementById('hubExitBtn').addEventListener('click', () => {
+            if (window.NativePad && typeof window.NativePad.exit === 'function') {
+                window.NativePad.exit();
+            }
+        });
+        if (window.NativePad && typeof window.NativePad.exit === 'function') {
+            document.getElementById('hubExitBtn').style.display = 'inline-flex';
+        }
+
+        document.getElementById('settingsBtn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            closeHub('');
+            const pop = document.getElementById('settingsPopover');
+            const isOpen = pop.classList.toggle('open');
+            e.currentTarget.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        });
+
+        document.getElementById('resetBtn').addEventListener('click', () => {
+            switchMode(state.modeIndex, false);
+            Sound.ui();
+            showToast('↻ Nowa plansza!');
+        });
+
+        document.getElementById('soundBtn').addEventListener('click', (e) => {
+            Sound.enabled = !Sound.enabled;
+            e.currentTarget.textContent = Sound.enabled ? '🔊' : '🔇';
+            savePrefs();
+            if (Sound.enabled) Sound.ui();
+        });
+
+        document.getElementById('minimalBtn').addEventListener('click', () => {
+            document.body.classList.add('minimal-ui');
+            closeSettingsPopover();
+            closeHub('');
+        });
+
+        document.getElementById('restoreUiBtn').addEventListener('click', () => {
+            document.body.classList.remove('minimal-ui');
+        });
+
+        document.getElementById('hudMinBtn').addEventListener('click', toggleHudCollapse);
+        document.getElementById('hudCollapseBtn').addEventListener('click', toggleHudCollapse);
+
+        document.querySelectorAll('#speedGroup .seg-btn').forEach(b => b.addEventListener('click', () => setSpeed(b.dataset.speed, true)));
+        document.querySelectorAll('#stickGroup .seg-btn').forEach(b => b.addEventListener('click', () => setStick(b.dataset.stick, true)));
+        document.querySelectorAll('#styleGroup .seg-btn').forEach(b => b.addEventListener('click', () => setButtonStyle(b.dataset.style, true)));
+        document.querySelectorAll('#hapticsGroup .seg-btn').forEach(b => b.addEventListener('click', () => setHaptics(b.dataset.haptics === 'on', true)));
+        document.querySelectorAll('#tvGroup .seg-btn').forEach(b => b.addEventListener('click', () => setTvMode(b.dataset.tv === 'on', true)));
+
+        // Bezpieczne dwuklikowe zerowanie punktów
+        document.getElementById('clearScoreBtn').addEventListener('click', (e) => {
+            const btn = e.currentTarget;
+            if (!btn.classList.contains('armed')) {
+                btn.classList.add('armed');
+                btn.textContent = '⚠️ Kliknij ponownie, aby wyzerować';
+                clearTimeout(clearArmedTimer);
+                clearArmedTimer = setTimeout(() => {
+                    btn.classList.remove('armed');
+                    btn.textContent = '🗑️ Wyzeruj zapisane gwiazdki';
+                }, 3000);
+                return;
+            }
+            clearTimeout(clearArmedTimer);
+            btn.classList.remove('armed');
+            btn.textContent = '🗑️ Wyzeruj zapisane gwiazdki';
+            state.score = 0;
+            state.lastMilestone = 0;
+            state.perModeScore = {};
+            document.getElementById('scoreValue').textContent = '0';
+            savePrefs();
+            Sound.ui();
+            showToast('Wynik wyzerowany');
+        });
+
+        window.addEventListener('click', (e) => {
+            if (!e.target.closest('#settingsPopover') && !e.target.closest('#settingsBtn')) {
+                closeSettingsPopover();
+            }
+        });
+
+        // Klawiatura i blokada przewijania / cofania na Android TV
+        window.addEventListener('keydown', (e) => {
+            const preventKeys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Backspace', 'BrowserBack'];
+            if (preventKeys.includes(e.code) || e.key === 'BrowserBack') {
+                e.preventDefault();
+            }
+            if (e.code === 'Escape') {
+                closeSettingsPopover();
+            }
+            if (e.code === 'KeyP' && !hubDialog.open) {
+                cycleButtonStyle(1);
+            }
+            if (e.code === 'Tab' && !hubDialog.open && !document.getElementById('settingsPopover').classList.contains('open')) {
+                e.preventDefault();
+                openHub();
+                return;
+            }
+            keys[e.code] = true;
+            Sound.init();
+            requestWakeLock();
+        });
+        window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+        canvas.addEventListener('mousedown', (e) => {
+            Sound.init(); requestWakeLock();
+            pointer.active = true; pointer.down = true; pointer.justClicked = true;
+            pointer.x = e.clientX; pointer.y = e.clientY;
+        });
+        canvas.addEventListener('mousemove', (e) => {
+            if (pointer.down) { pointer.x = e.clientX; pointer.y = e.clientY; }
+        });
+        window.addEventListener('mouseup', () => { pointer.down = false; pointer.active = false; });
+
+        canvas.addEventListener('touchstart', (e) => {
+            Sound.init(); requestWakeLock();
+            if (e.touches[0]) {
+                pointer.active = true; pointer.down = true; pointer.justClicked = true;
+                pointer.x = e.touches[0].clientX; pointer.y = e.touches[0].clientY;
+            }
+        }, { passive: true });
+        canvas.addEventListener('touchmove', (e) => {
+            if (e.touches[0]) { pointer.x = e.touches[0].clientX; pointer.y = e.touches[0].clientY; }
+        }, { passive: true });
+        canvas.addEventListener('touchend', () => { pointer.down = false; pointer.active = false; });
+
+        window.addEventListener('resize', resize);
+
+        // Start aplikacji + wczytanie zapisanych ustawień
+        function boot() {
+            const prefs = loadPrefs();
+            if (typeof prefs.score === 'number') {
+                state.score = Math.max(0, prefs.score);
+                state.lastMilestone = Math.floor(state.score / 10);
+            }
+            if (prefs.perModeScore && typeof prefs.perModeScore === 'object') {
+                state.perModeScore = prefs.perModeScore;
+            }
+            if (typeof prefs.soundEnabled === 'boolean') {
+                Sound.enabled = prefs.soundEnabled;
+                document.getElementById('soundBtn').textContent = Sound.enabled ? '🔊' : '🔇';
+            }
+            if (typeof prefs.hapticsEnabled === 'boolean') {
+                setHaptics(prefs.hapticsEnabled, false);
+            } else {
+                setHaptics(true, false);
+            }
+            setSpeed(prefs.speed || 'slow', false);
+            setStick(prefs.stick || 'L', false);
+            setButtonStyle(prefs.btnStyle || 'xbox', false);
+            if (prefs.hudCollapsed) {
+                document.getElementById('gamepadHud').classList.add('collapsed');
+            }
+            const defaultTv = typeof prefs.tvMode === 'boolean' ? prefs.tvMode : (window.innerWidth >= 1100);
+            setTvMode(defaultTv, false);
+
+            updateHeaderUI();
+            switchMode(0, false);
+            requestWakeLock();
+            rafId = requestAnimationFrame(loop);
+        }
+
+        if (document.readyState === 'loading') {
+            window.addEventListener('DOMContentLoaded', boot);
+        } else {
+            boot();
+        }
+    })();
+    </script>
+</body>
+</html>
