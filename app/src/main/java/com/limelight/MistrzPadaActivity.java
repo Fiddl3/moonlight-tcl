@@ -203,6 +203,20 @@ public class MistrzPadaActivity extends Activity implements MenuUsbGamepads.RawL
         return name.replace('|', ' ').replace('\n', ' ').replace('\r', ' ');
     }
 
+    private static boolean isNintendoPadName(String name) {
+        if (name == null) {
+            return false;
+        }
+        String n = name.toLowerCase(Locale.ROOT);
+        return n.contains("nintendo") || n.contains("switch")
+                || n.contains("joy-con") || n.contains("joycon")
+                || n.contains("pro controller");
+    }
+
+    private static boolean isNintendoGamepad(InputDevice dev) {
+        return dev != null && (dev.getVendorId() == 0x057e || isNintendoPadName(dev.getName()));
+    }
+
     private static boolean isGamepad(InputDevice dev) {
         if (dev == null) {
             return false;
@@ -265,6 +279,9 @@ public class MistrzPadaActivity extends Activity implements MenuUsbGamepads.RawL
 
         boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
         int flag = flagForKey(event.getKeyCode());
+        if (isNintendoGamepad(dev) && (flag & DPAD_MASK) != 0) {
+            flag = 0;
+        }
         synchronized (padLock) {
             connected = true;
             activeIsUsb = false;
@@ -328,10 +345,12 @@ public class MistrzPadaActivity extends Activity implements MenuUsbGamepads.RawL
             rt = nRt;
 
             int nextBtns = btButtons & ~DPAD_MASK;
-            if (hatX < -0.5f) nextBtns |= ControllerPacket.LEFT_FLAG;
-            if (hatX > 0.5f) nextBtns |= ControllerPacket.RIGHT_FLAG;
-            if (hatY < -0.5f) nextBtns |= ControllerPacket.UP_FLAG;
-            if (hatY > 0.5f) nextBtns |= ControllerPacket.DOWN_FLAG;
+            if (!isNintendoGamepad(dev)) {
+                if (hatX < -0.5f) nextBtns |= ControllerPacket.LEFT_FLAG;
+                if (hatX > 0.5f) nextBtns |= ControllerPacket.RIGHT_FLAG;
+                if (hatY < -0.5f) nextBtns |= ControllerPacket.UP_FLAG;
+                if (hatY > 0.5f) nextBtns |= ControllerPacket.DOWN_FLAG;
+            }
             btButtons = nextBtns;
             buttons = nextBtns;
             snapshotDirty = true;
@@ -353,6 +372,9 @@ public class MistrzPadaActivity extends Activity implements MenuUsbGamepads.RawL
             activeIsUsb = true;
             activeUsbId = controllerId;
             activePadName = sanitizePadName(name != null ? name : "USB Gamepad");
+            if (isNintendoPadName(activePadName)) {
+                buttonFlags &= ~DPAD_MASK;
+            }
             lx = leftStickX;
             ly = leftStickY;
             rx = rightStickX;
