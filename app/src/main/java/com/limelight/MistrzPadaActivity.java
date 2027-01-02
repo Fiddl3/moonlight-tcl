@@ -5,10 +5,10 @@ import android.bluetooth.BluetoothDevice;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.util.DisplayMetrics;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
-import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
@@ -73,6 +73,8 @@ public class MistrzPadaActivity extends Activity implements MenuUsbGamepads.RawL
     private int btButtons;
     private float btLt, btRt;
     private long exitComboDownAtMs;
+    private String cachedPollSnapshot = "0|0.000,0.000,0.000,0.000,0.000,0.000|0|";
+    private boolean snapshotDirty = false;
 
     private final Map<Integer, String> usbPadNames = new HashMap<>();
     private final Runnable usbPadsChanged = this::refreshUsbPads;
@@ -87,7 +89,6 @@ public class MistrzPadaActivity extends Activity implements MenuUsbGamepads.RawL
         webView.setBackgroundColor(Color.parseColor("#080B22"));
         webView.setFocusable(true);
         webView.setFocusableInTouchMode(true);
-        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -107,6 +108,9 @@ public class MistrzPadaActivity extends Activity implements MenuUsbGamepads.RawL
         setContentView(webView);
 
         hideSystemBars();
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        int targetScalePct = Math.max(50, Math.round((dm.widthPixels / 1440f) * 100f));
+        webView.setInitialScale(targetScalePct);
         webView.requestFocus();
         webView.loadUrl("file:///android_asset/mistrz_pada.html");
     }
@@ -186,9 +190,17 @@ public class MistrzPadaActivity extends Activity implements MenuUsbGamepads.RawL
                     activePadName = "";
                     lx = ly = rx = ry = lt = rt = 0f;
                     buttons = 0;
+                    snapshotDirty = true;
                 }
             }
         }
+    }
+
+    private static String sanitizePadName(String name) {
+        if (name == null) {
+            return "";
+        }
+        return name.replace('|', ' ').replace('\n', ' ').replace('\r', ' ');
     }
 
     private static boolean isGamepad(InputDevice dev) {
@@ -260,7 +272,7 @@ public class MistrzPadaActivity extends Activity implements MenuUsbGamepads.RawL
             activeBtDevice = dev;
             activeBtVendorId = dev.getVendorId();
             activeBtProductId = dev.getProductId();
-            activePadName = dev.getName() != null ? dev.getName() : "Gamepad";
+            activePadName = sanitizePadName(dev.getName() != null ? dev.getName() : "Gamepad");
 
             if (event.getKeyCode() == KeyEvent.KEYCODE_BUTTON_L2) {
                 btLt = down ? Math.max(btLt, 1f) : 0f;
@@ -273,6 +285,7 @@ public class MistrzPadaActivity extends Activity implements MenuUsbGamepads.RawL
             lt = btLt;
             rt = btRt;
             buttons = btButtons;
+            snapshotDirty = true;
             updateExitComboLocked(buttons);
         }
         // Always consume gamepad keys so B / Circle never exits the activity
@@ -303,7 +316,7 @@ public class MistrzPadaActivity extends Activity implements MenuUsbGamepads.RawL
             activeBtDevice = dev;
             activeBtVendorId = dev.getVendorId();
             activeBtProductId = dev.getProductId();
-            activePadName = dev.getName() != null ? dev.getName() : "Gamepad";
+            activePadName = sanitizePadName(dev.getName() != null ? dev.getName() : "Gamepad");
 
             lx = nLx;
             ly = nLy;
@@ -321,6 +334,7 @@ public class MistrzPadaActivity extends Activity implements MenuUsbGamepads.RawL
             if (hatY > 0.5f) nextBtns |= ControllerPacket.DOWN_FLAG;
             btButtons = nextBtns;
             buttons = nextBtns;
+            snapshotDirty = true;
             updateExitComboLocked(buttons);
         }
         return true;
@@ -338,7 +352,7 @@ public class MistrzPadaActivity extends Activity implements MenuUsbGamepads.RawL
             connected = true;
             activeIsUsb = true;
             activeUsbId = controllerId;
-            activePadName = name != null ? name : "USB Gamepad";
+            activePadName = sanitizePadName(name != null ? name : "USB Gamepad");
             lx = leftStickX;
             ly = leftStickY;
             rx = rightStickX;
@@ -346,6 +360,7 @@ public class MistrzPadaActivity extends Activity implements MenuUsbGamepads.RawL
             lt = leftTrigger;
             rt = rightTrigger;
             buttons = buttonFlags;
+            snapshotDirty = true;
             updateExitComboLocked(buttons);
         }
     }
@@ -411,9 +426,12 @@ public class MistrzPadaActivity extends Activity implements MenuUsbGamepads.RawL
                 if ((buttons & EXIT_COMBO) == EXIT_COMBO) {
                     updateExitComboLocked(buttons);
                 }
-                String safeName = activePadName.replace('|', ' ').replace('\n', ' ').replace('\r', ' ');
-                return String.format(Locale.ROOT, "%d|%.3f,%.3f,%.3f,%.3f,%.3f,%.3f|%d|%s",
-                        connected ? 1 : 0, lx, ly, rx, ry, lt, rt, buttons, safeName);
+                if (snapshotDirty) {
+                    cachedPollSnapshot = String.format(Locale.ROOT, "%d|%.3f,%.3f,%.3f,%.3f,%.3f,%.3f|%d|%s",
+                            connected ? 1 : 0, lx, ly, rx, ry, lt, rt, buttons, activePadName);
+                    snapshotDirty = false;
+                }
+                return cachedPollSnapshot;
             }
         }
 

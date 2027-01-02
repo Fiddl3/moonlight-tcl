@@ -2,7 +2,15 @@
 <html lang="pl">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta id="viewportMeta" name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <script>
+        (function () {
+            if (window.NativePad) {
+                var vp = document.getElementById('viewportMeta');
+                if (vp) vp.setAttribute('content', 'width=1440, user-scalable=no');
+            }
+        })();
+    </script>
     <title>Mistrz Pada — Gra edukacyjna</title>
     <style>
         /* =========================================================
@@ -10,7 +18,7 @@
         ========================================================= */
         :root {
             --bg-dark: #0d1130;
-            --glass-bg: rgba(17, 23, 58, 0.78);
+            --glass-bg: rgba(15, 20, 52, 0.88);
             --glass-border: rgba(148, 163, 255, 0.28);
             --glass-hover: rgba(45, 58, 128, 0.88);
             --text-main: #f8fafc;
@@ -88,8 +96,6 @@
             gap: 8px;
             padding: 0 10px;
             background: var(--glass-bg);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
             border: 1px solid var(--glass-border);
             border-radius: var(--radius-pill);
             box-shadow: 0 8px 28px rgba(0, 0, 0, 0.38);
@@ -297,9 +303,7 @@
         }
 
         dialog#hubDialog::backdrop {
-            background: rgba(4, 7, 22, 0.72);
-            backdrop-filter: blur(8px);
-            -webkit-backdrop-filter: blur(8px);
+            background: rgba(4, 7, 22, 0.80);
             overflow: hidden;
             overscroll-behavior: contain;
         }
@@ -545,9 +549,7 @@
             right: var(--edge-pad);
             width: 315px;
             max-width: calc(100vw - 24px);
-            background: rgba(15, 20, 52, 0.95);
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
+            background: rgba(15, 20, 52, 0.96);
             border: 1px solid var(--glass-border);
             border-radius: var(--radius-card);
             box-shadow: 0 18px 46px rgba(0, 0, 0, 0.58);
@@ -687,8 +689,7 @@
             top: calc(var(--edge-pad) + var(--header-h) + 10px);
             left: 50%;
             transform: translateX(-50%) translateY(-8px);
-            background: rgba(15, 23, 62, 0.92);
-            backdrop-filter: blur(10px);
+            background: rgba(15, 23, 62, 0.94);
             border: 1px solid rgba(253, 224, 71, 0.5);
             color: #fef08a;
             font-size: 13px;
@@ -718,8 +719,7 @@
             bottom: var(--edge-pad);
             left: var(--edge-pad);
             max-width: min(470px, calc(100vw - var(--hud-w) - 44px));
-            background: rgba(15, 20, 52, 0.72);
-            backdrop-filter: blur(8px);
+            background: rgba(15, 20, 52, 0.86);
             border: 1px solid rgba(255, 255, 255, 0.16);
             border-radius: 16px;
             padding: 8px 14px;
@@ -741,9 +741,7 @@
             bottom: var(--edge-pad);
             right: var(--edge-pad);
             width: var(--hud-w);
-            background: rgba(15, 20, 52, 0.74);
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
+            background: rgba(15, 20, 52, 0.88);
             border: 1px solid var(--glass-border);
             border-radius: 18px;
             padding: 7px 9px 9px;
@@ -981,8 +979,7 @@
             height: 40px;
             border-radius: 50%;
             border: 1px solid rgba(255, 255, 255, 0.24);
-            background: rgba(15, 20, 52, 0.62);
-            backdrop-filter: blur(8px);
+            background: rgba(15, 20, 52, 0.82);
             color: #fff;
             font-size: 18px;
             cursor: pointer;
@@ -1205,7 +1202,7 @@
             Y: { main: '#eab308', glow: '#fef08a' }
         };
 
-        const SPEEDS = { slow: 230, medium: 390, fast: 560 };
+        const SPEEDS = { slow: 115, medium: 220, fast: 360 };
         const SPEED_ORDER = ['slow', 'medium', 'fast'];
         const SPEED_LABELS = { slow: '🐢 Wolno', medium: '🚶 Średnio', fast: '🚀 Szybko' };
         const PRAISE = ['Super! 🌟', 'Brawo! 🎉', 'Ekstra! ✨', 'Świetnie! 🚀', 'Mistrz! 🏆', 'Wow! 💫'];
@@ -1365,7 +1362,7 @@
            5. STAN APLIKACJI I CANVAS
         ========================================================= */
         const canvas = document.getElementById('gameCanvas');
-        const ctx = canvas.getContext('2d');
+        const ctx = canvas.getContext('2d', { alpha: false });
         const hubDialog = document.getElementById('hubDialog');
 
         const state = {
@@ -1405,6 +1402,7 @@
 
             // Efekty
             bgStars: [],
+            bgGradients: null,
             particles: [],
             ringsFx: [],
             texts: [],
@@ -1413,7 +1411,7 @@
 
             // Dane trybów
             stars: [],
-            path: { pts: [], cps: [], next: 0, done: false, timer: 0, trail: [] },
+            path: { pts: [], cps: [], next: 0, done: false, timer: 0, trail: [], grad: null },
             balloons: [],
             trace: { shapeIdx: 0, shapeName: '', pts: [], next: 0, done: false, timer: 0, drawn: [] },
             dual: { blueTarget: null, orangeTarget: null },
@@ -1814,13 +1812,40 @@
         /* =========================================================
            8. RESIZE I TŁO KOSMICZNE
         ========================================================= */
+        function buildBgGradients() {
+            const w = state.width, h = state.height;
+            const r = Math.max(w, h) * 0.62;
+            const space = ctx.createRadialGradient(w * 0.5, h * 0.35, 20, w * 0.5, h * 0.4, r);
+            space.addColorStop(0, '#232c6f');
+            space.addColorStop(0.55, '#0e1336');
+            space.addColorStop(1, '#080b22');
+
+            const fairy = ctx.createRadialGradient(w * 0.5, h * 0.4, 20, w * 0.5, h * 0.45, r);
+            fairy.addColorStop(0, '#361f5e');
+            fairy.addColorStop(0.55, '#171540');
+            fairy.addColorStop(1, '#090b24');
+
+            const ocean = ctx.createLinearGradient(0, 0, 0, h);
+            ocean.addColorStop(0, '#103c6b');
+            ocean.addColorStop(0.55, '#142352');
+            ocean.addColorStop(1, '#261447');
+
+            const unicorn = ctx.createLinearGradient(0, 0, 0, h);
+            unicorn.addColorStop(0, '#381e54');
+            unicorn.addColorStop(0.55, '#261b52');
+            unicorn.addColorStop(1, '#123836');
+
+            state.bgGradients = { space, fairy, ocean, unicorn };
+        }
+
         function resize() {
-            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const dpr = window.NativePad ? 1 : Math.min(window.devicePixelRatio || 1, 2);
             state.width = window.innerWidth;
             state.height = window.innerHeight;
             canvas.width = Math.floor(state.width * dpr);
             canvas.height = Math.floor(state.height * dpr);
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            buildBgGradients();
 
             state.p1.x = clamp(state.p1.x, 40, state.width - 40);
             state.p1.y = clamp(state.p1.y, 70, state.height - 40);
@@ -1828,13 +1853,15 @@
             state.p2.y = clamp(state.p2.y, 70, state.height - 40);
 
             state.bgStars = [];
-            const count = Math.min(140, Math.floor((state.width * state.height) / 14500));
+            const maxStars = window.NativePad ? 60 : 110;
+            const count = Math.min(maxStars, Math.floor((state.width * state.height) / 17000));
             for (let i = 0; i < count; i++) {
+                const sz = 1.4 + Math.random() * 2.4;
                 state.bgStars.push({
                     x: Math.random() * state.width,
                     y: Math.random() * state.height,
-                    r: 0.7 + Math.random() * 1.9,
-                    a: 0.18 + Math.random() * 0.52,
+                    s: sz,
+                    a: 0.20 + Math.random() * 0.50,
                     sp: 0.8 + Math.random() * 2.0
                 });
             }
@@ -1915,6 +1942,10 @@
                 const pt = p.pts[Math.floor((i / 5) * segs)];
                 p.cps.push({ x: pt.x, y: pt.y, reached: false, finish: i === 5 });
             }
+            p.grad = ctx.createLinearGradient(startX, 0, endX, 0);
+            p.grad.addColorStop(0, '#38bdf8');
+            p.grad.addColorStop(0.5, '#c084fc');
+            p.grad.addColorStop(1, '#f472b6');
         }
 
         // 3. CELUJ W BALONY
@@ -2221,7 +2252,8 @@
         ========================================================= */
         function applyDeadzone(val) {
             if (Math.abs(val) < DEADZONE) return 0;
-            return Math.sign(val) * ((Math.abs(val) - DEADZONE) / (1 - DEADZONE));
+            const norm = (Math.abs(val) - DEADZONE) / (1 - DEADZONE);
+            return Math.sign(val) * Math.pow(norm, 1.45);
         }
 
         function justPressed(name) {
@@ -2458,24 +2490,60 @@
             updateLiveHud();
         }
 
+        const hudEls = {
+            root: document.getElementById('gamepadHud'),
+            stickL: document.getElementById('hudStickL'),
+            stickR: document.getElementById('hudStickR'),
+            dpUp: document.getElementById('hudDpUp'),
+            dpDown: document.getElementById('hudDpDown'),
+            dpLeft: document.getElementById('hudDpLeft'),
+            dpRight: document.getElementById('hudDpRight'),
+            lt: document.getElementById('hudLT'),
+            lb: document.getElementById('hudLB'),
+            rb: document.getElementById('hudRB'),
+            rt: document.getElementById('hudRT'),
+            a: document.getElementById('hudBtnA'),
+            b: document.getElementById('hudBtnB'),
+            x: document.getElementById('hudBtnX'),
+            y: document.getElementById('hudBtnY')
+        };
+        const hudCache = {
+            lx: null, ly: null, rx: null, ry: null,
+            dpUp: null, dpDown: null, dpLeft: null, dpRight: null,
+            lt: null, lb: null, rb: null, rt: null,
+            a: null, b: null, x: null, y: null
+        };
+
         function updateLiveHud() {
+            if (hudEls.root.classList.contains('collapsed')) return;
             const maxOff = state.tvMode ? 13 : 11;
-            document.getElementById('hudStickL').style.transform = `translate(${state.lx * maxOff}px, ${state.ly * maxOff}px)`;
-            document.getElementById('hudStickR').style.transform = `translate(${state.rx * maxOff}px, ${state.ry * maxOff}px)`;
+            const lx = Math.round(state.lx * maxOff * 2) / 2;
+            const ly = Math.round(state.ly * maxOff * 2) / 2;
+            const rx = Math.round(state.rx * maxOff * 2) / 2;
+            const ry = Math.round(state.ry * maxOff * 2) / 2;
 
-            document.getElementById('hudDpUp').classList.toggle('active', state.dpad.up);
-            document.getElementById('hudDpDown').classList.toggle('active', state.dpad.down);
-            document.getElementById('hudDpLeft').classList.toggle('active', state.dpad.left);
-            document.getElementById('hudDpRight').classList.toggle('active', state.dpad.right);
+            if (lx !== hudCache.lx || ly !== hudCache.ly) {
+                hudCache.lx = lx; hudCache.ly = ly;
+                hudEls.stickL.style.transform = `translate(${lx}px, ${ly}px)`;
+            }
+            if (rx !== hudCache.rx || ry !== hudCache.ry) {
+                hudCache.rx = rx; hudCache.ry = ry;
+                hudEls.stickR.style.transform = `translate(${rx}px, ${ry}px)`;
+            }
 
-            document.getElementById('hudLT').classList.toggle('active', state.btn.LT);
-            document.getElementById('hudLB').classList.toggle('active', state.btn.LB);
-            document.getElementById('hudRB').classList.toggle('active', state.btn.RB);
-            document.getElementById('hudRT').classList.toggle('active', state.btn.RT);
-            document.getElementById('hudBtnA').classList.toggle('active', state.btn.A);
-            document.getElementById('hudBtnB').classList.toggle('active', state.btn.B);
-            document.getElementById('hudBtnX').classList.toggle('active', state.btn.X);
-            document.getElementById('hudBtnY').classList.toggle('active', state.btn.Y);
+            if (state.dpad.up !== hudCache.dpUp) { hudCache.dpUp = state.dpad.up; hudEls.dpUp.classList.toggle('active', state.dpad.up); }
+            if (state.dpad.down !== hudCache.dpDown) { hudCache.dpDown = state.dpad.down; hudEls.dpDown.classList.toggle('active', state.dpad.down); }
+            if (state.dpad.left !== hudCache.dpLeft) { hudCache.dpLeft = state.dpad.left; hudEls.dpLeft.classList.toggle('active', state.dpad.left); }
+            if (state.dpad.right !== hudCache.dpRight) { hudCache.dpRight = state.dpad.right; hudEls.dpRight.classList.toggle('active', state.dpad.right); }
+
+            if (state.btn.LT !== hudCache.lt) { hudCache.lt = state.btn.LT; hudEls.lt.classList.toggle('active', state.btn.LT); }
+            if (state.btn.LB !== hudCache.lb) { hudCache.lb = state.btn.LB; hudEls.lb.classList.toggle('active', state.btn.LB); }
+            if (state.btn.RB !== hudCache.rb) { hudCache.rb = state.btn.RB; hudEls.rb.classList.toggle('active', state.btn.RB); }
+            if (state.btn.RT !== hudCache.rt) { hudCache.rt = state.btn.RT; hudEls.rt.classList.toggle('active', state.btn.RT); }
+            if (state.btn.A !== hudCache.a) { hudCache.a = state.btn.A; hudEls.a.classList.toggle('active', state.btn.A); }
+            if (state.btn.B !== hudCache.b) { hudCache.b = state.btn.B; hudEls.b.classList.toggle('active', state.btn.B); }
+            if (state.btn.X !== hudCache.x) { hudCache.x = state.btn.X; hudEls.x.classList.toggle('active', state.btn.X); }
+            if (state.btn.Y !== hudCache.y) { hudCache.y = state.btn.Y; hudEls.y.classList.toggle('active', state.btn.Y); }
         }
 
         /* =========================================================
@@ -2489,7 +2557,9 @@
             if (state.crosshairPulse > 0) state.crosshairPulse = Math.max(0, state.crosshairPulse - dt * 4);
 
             const id = MODES[state.modeIndex].id;
-            const spd = SPEEDS[state.speed];
+            const speedScale = clamp(state.height / 720, 0.75, 1.45);
+            const spd = SPEEDS[state.speed] * speedScale;
+            const dashSpd = Math.max(spd * 2.2, 340 * speedScale);
             const minTop = (state.tvMode ? 90 : 72);
 
             if (id !== 'dual') {
@@ -2497,8 +2567,8 @@
                 let vy = state.mainY * spd;
                 if ((id === 'pinata' || id === 'unicorn' || id === 'mermaid') && state.p1.dashTimer > 0) {
                     state.p1.dashTimer -= dt;
-                    vx = state.p1.dashDx * (spd * 2.5);
-                    vy = state.p1.dashDy * (spd * 2.5);
+                    vx = state.p1.dashDx * dashSpd;
+                    vy = state.p1.dashDy * dashSpd;
                     if (Math.random() < 0.85) {
                         const cols = id === 'mermaid'
                             ? ['#7dd3fc', '#bae6fd', '#e0f2fe', '#f472b6']
@@ -2929,7 +2999,8 @@
             const d = Math.hypot(dx, dy);
             if (d < 16) pickKittenWaypoint();
             else {
-                const kSpd = SPEEDS[state.speed] * 0.32;
+                const speedScale = clamp(state.height / 720, 0.75, 1.45);
+                const kSpd = Math.max(52 * speedScale, SPEEDS[state.speed] * speedScale * 0.34);
                 k.x += (dx / d) * kSpd * dt;
                 k.y += (dy / d) * kSpd * dt;
                 if (Math.abs(dx) > 4) k.facing = dx > 0 ? 1 : -1;
@@ -3075,19 +3146,20 @@
            13. RENDEROWANIE SCENY (CANVAS 2D)
         ========================================================= */
         function draw(time) {
-            ctx.clearRect(0, 0, state.width, state.height);
-
-            // Lekka zorza tła dla głębi
             const id = MODES[state.modeIndex].id;
-            drawAmbientGlow(time, id);
+            if (!state.bgGradients) buildBgGradients();
+            const bgTheme = id === 'mermaid' ? 'ocean'
+                : id === 'unicorn' ? 'unicorn'
+                : (id === 'bakery' || id === 'kitten') ? 'fairy'
+                : 'space';
+            ctx.fillStyle = state.bgGradients[bgTheme];
+            ctx.fillRect(0, 0, state.width, state.height);
 
-            // Migoczące gwiazdki tła
+            // Migoczące gwiazdki tła (szybki fillRect bez arc/path overhead)
             for (const s of state.bgStars) {
                 const alpha = s.a * (0.65 + 0.35 * Math.sin(time * s.sp + s.x));
-                ctx.fillStyle = `rgba(226, 232, 240, ${alpha})`;
-                ctx.beginPath();
-                ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-                ctx.fill();
+                ctx.fillStyle = `rgba(226, 232, 240, ${alpha.toFixed(2)})`;
+                ctx.fillRect(s.x, s.y, s.s, s.s);
             }
 
             if (id === 'stars') {
@@ -3148,14 +3220,19 @@
                 ctx.restore();
             }
 
-            // Promienie (Turbo Piniaty)
+            // Promienie (Turbo Piniaty) — bez kosztownego shadowBlur
             for (const b of state.beams) {
                 ctx.save();
-                ctx.strokeStyle = `rgba(253, 224, 71, ${b.life})`;
-                ctx.lineWidth = 8 * b.life;
                 ctx.lineCap = 'round';
-                ctx.shadowColor = '#fde047';
-                ctx.shadowBlur = 16;
+                ctx.strokeStyle = `rgba(253, 224, 71, ${b.life * 0.28})`;
+                ctx.lineWidth = 18 * b.life;
+                ctx.beginPath();
+                ctx.moveTo(b.x1, b.y1);
+                ctx.lineTo(b.x2, b.y2);
+                ctx.stroke();
+
+                ctx.strokeStyle = `rgba(253, 224, 71, ${b.life})`;
+                ctx.lineWidth = 7 * b.life;
                 ctx.beginPath();
                 ctx.moveTo(b.x1, b.y1);
                 ctx.lineTo(b.x2, b.y2);
@@ -3190,23 +3267,6 @@
             }
         }
 
-        function drawAmbientGlow(time, id) {
-            const x = state.width * (0.5 + 0.14 * Math.sin(time * 0.25));
-            const y = state.height * 0.48;
-            const r = Math.max(state.width, state.height) * 0.45;
-            const g = ctx.createRadialGradient(x, y, 20, x, y, r);
-            if (id === 'mermaid') {
-                g.addColorStop(0, 'rgba(56, 189, 248, 0.14)');
-            } else if (id === 'unicorn' || id === 'bakery' || id === 'kitten') {
-                g.addColorStop(0, 'rgba(244, 114, 182, 0.12)');
-            } else {
-                g.addColorStop(0, 'rgba(99, 102, 241, 0.11)');
-            }
-            g.addColorStop(1, 'rgba(0, 0, 0, 0)');
-            ctx.fillStyle = g;
-            ctx.fillRect(0, 0, state.width, state.height);
-        }
-
         function drawRocket(x, y, angle, bodyCol, finCol) {
             ctx.save();
             ctx.translate(x, y);
@@ -3226,9 +3286,15 @@
             ctx.moveTo(-8, 10); ctx.lineTo(-18, 18); ctx.lineTo(-16, 6); ctx.closePath();
             ctx.fill();
 
+            // Lekka poświata bez shadowBlur
+            ctx.globalAlpha = 0.24;
             ctx.fillStyle = bodyCol;
-            ctx.shadowColor = bodyCol;
-            ctx.shadowBlur = 12;
+            ctx.beginPath();
+            ctx.arc(2, 0, 22, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = 1;
+
+            ctx.fillStyle = bodyCol;
             ctx.beginPath();
             ctx.moveTo(22, 0);
             ctx.quadraticCurveTo(8, -13, -15, -10);
@@ -3240,7 +3306,6 @@
             ctx.strokeStyle = '#fff';
             ctx.stroke();
 
-            ctx.shadowBlur = 0;
             ctx.fillStyle = '#e0f2fe';
             ctx.beginPath();
             ctx.arc(3, 0, 5.5, 0, Math.PI * 2);
@@ -3252,6 +3317,14 @@
             let rot = (Math.PI / 2) * 3;
             const step = Math.PI / spikes;
             ctx.save();
+            // Lekka poświata halo bez shadowBlur
+            ctx.globalAlpha = 0.22;
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.arc(cx, cy, outerR * 1.28, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = 1;
+
             ctx.beginPath();
             ctx.moveTo(cx, cy - outerR);
             for (let i = 0; i < spikes; i++) {
@@ -3262,8 +3335,6 @@
             }
             ctx.closePath();
             ctx.fillStyle = color;
-            ctx.shadowColor = color;
-            ctx.shadowBlur = 14;
             ctx.fill();
             ctx.lineWidth = 2.5;
             ctx.strokeStyle = '#fff';
@@ -3288,9 +3359,7 @@
             for (let i = 1; i < p.pts.length; i++) ctx.lineTo(p.pts[i].x, p.pts[i].y);
             ctx.lineWidth = 60; ctx.strokeStyle = 'rgba(139, 92, 246, 0.24)'; ctx.stroke();
 
-            const grad = ctx.createLinearGradient(p.pts[0].x, 0, p.pts[p.pts.length - 1].x, 0);
-            grad.addColorStop(0, '#38bdf8'); grad.addColorStop(0.5, '#c084fc'); grad.addColorStop(1, '#f472b6');
-            ctx.lineWidth = 40; ctx.strokeStyle = grad; ctx.globalAlpha = 0.54; ctx.stroke();
+            ctx.lineWidth = 40; ctx.strokeStyle = p.grad || '#818cf8'; ctx.globalAlpha = 0.54; ctx.stroke();
             ctx.globalAlpha = 0.82; ctx.setLineDash([10, 12]); ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.stroke();
             ctx.restore();
 
@@ -3417,7 +3486,14 @@
                 ctx.fill();
                 ctx.lineWidth = match ? 6 : 4;
                 ctx.strokeStyle = match ? '#fde047' : b.color;
-                if (match) { ctx.shadowColor = b.color; ctx.shadowBlur = 22; }
+                if (match) {
+                    ctx.save();
+                    ctx.globalAlpha = 0.25;
+                    ctx.lineWidth = 14;
+                    ctx.strokeStyle = b.color;
+                    ctx.stroke();
+                    ctx.restore();
+                }
                 ctx.setLineDash([10, 6]);
                 ctx.stroke();
                 ctx.setLineDash([]);
@@ -3449,9 +3525,14 @@
                 const bob = m.heldItem === it ? 0 : Math.sin(it.phase) * 4;
                 ctx.save();
                 ctx.beginPath();
+                ctx.globalAlpha = 0.24;
+                ctx.arc(it.x, it.y + bob, it.r + 7, 0, Math.PI * 2);
+                ctx.fillStyle = it.color;
+                ctx.fill();
+                ctx.globalAlpha = 1;
+                ctx.beginPath();
                 ctx.arc(it.x, it.y + bob, it.r, 0, Math.PI * 2);
                 ctx.fillStyle = it.color;
-                ctx.shadowColor = it.color; ctx.shadowBlur = 12;
                 ctx.fill();
                 ctx.lineWidth = 2.5; ctx.strokeStyle = '#fff'; ctx.stroke();
                 ctx.font = '20px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -3476,10 +3557,15 @@
 
                 ctx.save();
                 ctx.beginPath();
+                ctx.globalAlpha = over ? 0.30 : 0.18;
+                ctx.arc(b.x + wobX, b.y + Math.sin(b.phase) * 4, r + (over ? 12 : 6), 0, Math.PI * 2);
+                ctx.fillStyle = col.glow;
+                ctx.fill();
+                ctx.globalAlpha = 1;
+
+                ctx.beginPath();
                 ctx.arc(b.x + wobX, b.y + Math.sin(b.phase) * 4, r, 0, Math.PI * 2);
                 ctx.fillStyle = col.main;
-                ctx.shadowColor = col.glow;
-                ctx.shadowBlur = over ? 24 : 10;
                 ctx.fill();
                 ctx.lineWidth = over ? 5 : 2.5;
                 ctx.strokeStyle = over ? '#fde047' : '#fff';
@@ -3498,9 +3584,12 @@
                 ctx.save();
                 ctx.beginPath();
                 ctx.arc(r.x, r.y, r.r + Math.sin(r.phase) * 3, 0, Math.PI * 2);
+                ctx.globalAlpha = 0.24;
                 ctx.strokeStyle = '#fde047';
+                ctx.lineWidth = 14;
+                ctx.stroke();
+                ctx.globalAlpha = 1;
                 ctx.lineWidth = 6;
-                ctx.shadowColor = '#fde047'; ctx.shadowBlur = 14;
                 ctx.stroke();
                 ctx.restore();
             }
@@ -3520,12 +3609,6 @@
 
         function drawUnicornMode(time) {
             const u = state.unicorn;
-            const grad = ctx.createLinearGradient(0, 0, 0, state.height);
-            grad.addColorStop(0, 'rgba(244, 114, 182, 0.22)');
-            grad.addColorStop(0.6, 'rgba(192, 132, 252, 0.16)');
-            grad.addColorStop(1, 'rgba(74, 222, 128, 0.26)');
-            ctx.fillStyle = grad;
-            ctx.fillRect(0, 0, state.width, state.height);
 
             if (u.done) {
                 const rbCols = ['#f43f5e', '#fb923c', '#facc15', '#4ade80', '#38bdf8', '#c084fc'];
@@ -3618,9 +3701,11 @@
                     ctx.fillText(TOPPING_MAP[sp.type], 0, 0);
                 } else {
                     const over = Math.hypot(state.p1.x - sp.x, state.p1.y - sp.y) < 48;
+                    ctx.beginPath(); ctx.globalAlpha = over ? 0.30 : 0.16;
+                    ctx.arc(0, 0, 26 + Math.sin(sp.phase) * 2 + (over ? 10 : 5), 0, Math.PI * 2);
+                    ctx.fillStyle = col.glow; ctx.fill(); ctx.globalAlpha = 1;
                     ctx.beginPath(); ctx.arc(0, 0, 26 + Math.sin(sp.phase) * 2, 0, Math.PI * 2);
                     ctx.fillStyle = col.main;
-                    ctx.shadowColor = col.glow; ctx.shadowBlur = over ? 20 : 8;
                     ctx.fill();
                     ctx.lineWidth = over ? 4 : 2; ctx.strokeStyle = '#fff'; ctx.stroke();
                     ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -3678,11 +3763,6 @@
 
         function drawMermaidMode(time) {
             const mr = state.mermaid;
-            const grad = ctx.createLinearGradient(0, 0, 0, state.height);
-            grad.addColorStop(0, 'rgba(56, 189, 248, 0.20)');
-            grad.addColorStop(1, 'rgba(168, 85, 247, 0.24)');
-            ctx.fillStyle = grad;
-            ctx.fillRect(0, 0, state.width, state.height);
 
             ctx.strokeStyle = 'rgba(224, 242, 254, 0.45)'; ctx.lineWidth = 1.5;
             for (const b of mr.bubbles) {
@@ -3709,8 +3789,9 @@
                 ctx.font = '34px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
                 ctx.fillText(sh.opened ? '🫧' : '🐚', 0, 2);
                 if (sh.opened) {
+                    ctx.beginPath(); ctx.globalAlpha = 0.28; ctx.arc(0, -8, 15, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.globalAlpha = 1;
                     ctx.beginPath(); ctx.arc(0, -8, 10, 0, Math.PI * 2);
-                    ctx.fillStyle = sh.pearlColor; ctx.shadowColor = '#fff'; ctx.shadowBlur = 10; ctx.fill();
+                    ctx.fillStyle = sh.pearlColor; ctx.fill();
                 }
                 ctx.restore();
             }
@@ -3734,7 +3815,11 @@
             ctx.save();
             ctx.translate(x, y);
             ctx.scale(scale, scale);
-            ctx.strokeStyle = '#fde047'; ctx.lineWidth = 3.5; ctx.shadowColor = '#fde047'; ctx.shadowBlur = 10;
+            ctx.globalAlpha = 0.26;
+            ctx.strokeStyle = '#fde047'; ctx.lineWidth = 8;
+            ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.stroke();
+            ctx.globalAlpha = 1;
+            ctx.strokeStyle = '#fde047'; ctx.lineWidth = 3.5;
             ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.stroke();
             ctx.beginPath();
             ctx.moveTo(-30, 0); ctx.lineTo(-13, 0); ctx.moveTo(13, 0); ctx.lineTo(30, 0);
@@ -3746,8 +3831,12 @@
 
         function drawBrush(x, y) {
             ctx.save(); ctx.translate(x, y);
+            ctx.globalAlpha = 0.26;
+            ctx.beginPath(); ctx.arc(0, 0, 21, 0, Math.PI * 2);
+            ctx.fillStyle = '#fde047'; ctx.fill();
+            ctx.globalAlpha = 1;
             ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI * 2);
-            ctx.fillStyle = '#fde047'; ctx.shadowColor = '#fde047'; ctx.shadowBlur = 14; ctx.fill();
+            ctx.fillStyle = '#fde047'; ctx.fill();
             ctx.font = '22px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
             ctx.fillText('🖌️', 4, -4);
             ctx.restore();
@@ -4013,7 +4102,7 @@
             if (prefs.hudCollapsed) {
                 document.getElementById('gamepadHud').classList.add('collapsed');
             }
-            const defaultTv = typeof prefs.tvMode === 'boolean' ? prefs.tvMode : (window.innerWidth >= 1100);
+            const defaultTv = typeof prefs.tvMode === 'boolean' ? prefs.tvMode : (!window.NativePad && window.innerWidth >= 1100);
             setTvMode(defaultTv, false);
 
             updateHeaderUI();
